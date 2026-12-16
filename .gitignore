@@ -1,0 +1,12 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# scripts/install_liboqs.sh tarafından üretilen yerel liboqs kurulumu
+.local/
+
+# Üretilen deney çıktıları (klasör kalır, içerik repoya girmez)
+results/*
+!results/.gitkeep

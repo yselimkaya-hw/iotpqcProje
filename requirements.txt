@@ -1,0 +1,7 @@
+# Sürümler sabit: deneyler başka bir makinede de aynı kodla tekrarlanabilsin.
+liboqs-python==0.17.0   # PQC imzaları (aynı sürümlü liboqs C kütüphanesini bekler)
+cryptography==51.0.1    # Ed25519 referansı (liboqs'ta yok)
+PyYAML==6.0.5           # ölçüm ızgarası dosyası (configs/grid.yaml)
+pytest==9.2.0           # testler
+cmake==4.5.1            # liboqs'u derlemek için (sistem paketi gerekmesin diye)
+ninja==1.13.2           # cmake'in kullandığı derleme aracı

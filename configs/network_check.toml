@@ -1,0 +1,43 @@
+# scripts/check_network.py'nin deneyeceği senaryolar.
+# delay_ms, loss_pct ve rate_kbit TEK YÖN değerleridir. rate_kbit = 0: sınırsız.
+
+seed = 42
+payload_bytes = 64       # ping veri boyutu
+interval_ms = 10         # iki ping arası süre; bir paketin gönderim süresinden uzun olmalı
+rtt_tolerance_ms = 1.0   # ölçülen ve beklenen ortalama RTT arasında izin verilen fark
+z = 3.0                  # kayıp için güven aralığı (3 standart sapma, yaklaşık %99,7)
+
+[[scenario]]
+name = "kisitsiz"
+delay_ms = 0
+loss_pct = 0
+rate_kbit = 0
+count = 300
+
+[[scenario]]
+name = "yalniz-gecikme"
+delay_ms = 20
+loss_pct = 0
+rate_kbit = 0
+count = 300
+
+[[scenario]]
+name = "yalniz-hiz"
+delay_ms = 0
+loss_pct = 0
+rate_kbit = 250
+count = 300
+
+[[scenario]]
+name = "yalniz-kayip"
+delay_ms = 0
+loss_pct = 5
+rate_kbit = 0
+count = 2000
+
+[[scenario]]
+name = "hepsi-birlikte"
+delay_ms = 50
+loss_pct = 10
+rate_kbit = 250
+count = 2000

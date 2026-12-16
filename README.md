@@ -1,0 +1,194 @@
+# Kayıplı IoT bağlantılarında PQC imzalı veri iletimi
+
+Bir IoT sensörü, B adet okumayı tek bir post-kuantum imzayla imzalayıp kayıplı bir ağdan
+gönderir. Bu proje; imza algoritması, batch boyutu, kayıp ve gecikmenin teslim süresini ve
+başarı oranını nasıl etkilediğini ölçer. Amaç ve araştırma soruları: [CLAUDE.md](CLAUDE.md).
+
+Şu an hazır olanlar: imza algoritmaları, ağ emülasyonu, UDP iletim katmanı ve
+otomatik ölçüm koşucusu.
+
+## Klasörler
+
+| Klasör | İçerik |
+|---|---|
+| `src/` | Python modülleri |
+| `scripts/` | Kurulum, ağ ve kontrol scriptleri |
+| `configs/` | Deney yapılandırmaları (TOML) ve ölçüm ızgarası (YAML) |
+| `data/raw/` | Izgaranın ham ölçümleri, yapılandırma başına bir klasör |
+| `results/` | Ölçüm çıktıları (CSV, repoya girmez) |
+| `firmware/` | Gerçek cihaz kodu (henüz boş) |
+| `tests/` | Testler |
+
+## 1. Kurulum (sudo gerekmez)
+
+Gerekenler: Linux, Python 3.11+, `git`, `gcc`, OpenSSL geliştirme dosyaları, `iproute2`, `iputils` (ping).
+
+```bash
+scripts/install_liboqs.sh
+```
+
+Script sırasıyla:
+
+1. `.venv/` içinde bir Python ortamı kurar ve `requirements.txt`'teki paketleri yükler
+   (`cmake` ve `ninja` da buradadır, sisteme kurulmaz).
+2. liboqs 0.17.0 kaynağını geçici bir klasöre indirir.
+3. Yalnızca projedeki dört PQC algoritmasını derler ve sonucu `.local/` içine koyar.
+
+Kaldırmak için `.venv/` ve `.local/` klasörlerini silmek yeterlidir.
+
+## 2. İmza kontrolü
+
+```bash
+.venv/bin/python scripts/check_signatures.py
+```
+
+Her algoritma için anahtar üretir, imzalar, doğrular ve boyutları yazdırır. Örnek çıktı (byte):
+
+| Algoritma | Açık anahtar | İmza |
+|---|---|---|
+| Falcon-512 | 897 | değişken, ort. ~655 (üst sınır 752) |
+| ML-DSA-44 | 1312 | 2420 |
+| ML-DSA-65 | 1952 | 3309 |
+| SLH-DSA-SHA2-128s | 32 | 7856 |
+| Ed25519 (referans) | 32 | 64 |
+
+- Ed25519 liboqs'ta bulunmadığı için `cryptography` paketinden gelir.
+- Falcon-512 imzasının boyutu her imzada biraz değişir. Analitik modeldeki `s` bu algoritma
+  için sabit bir sayı değildir.
+
+## 3. Ağ emülasyonu (sudo gerekir)
+
+Namespace oluşturmak ve `tc` ayarlamak root yetkisi ister, bu yüzden aşağıdaki scriptler
+`sudo` ile çalıştırılır. Yalnızca `sensor` ve `gateway` namespace'lerini etkiler; bilgisayarın
+kendi ağ bağlantısına dokunmaz.
+
+```
+[sensor] veth-s 10.0.0.1  <---- veth ---->  10.0.0.2 veth-g [gateway]
+```
+
+```bash
+sudo scripts/net_up.sh                                                    # kur
+sudo scripts/net_set.sh --delay 20ms --loss 5 --rate 250kbit --seed 42    # ayarla
+sudo scripts/net_set.sh --clear                                           # kısıtları kaldır
+sudo scripts/net_down.sh                                                  # sil
+```
+
+Tasarım kararları:
+
+- **Değerler tek yön içindir.** netem yalnızca arayüzden çıkan paketlere etki eder, bu yüzden
+  veth'in iki ucuna da kurulur. `--loss 5`, gidişte %5 ve dönüşte %5 kayıp demektir; analitik
+  modeldeki `p` budur.
+- **Seed.** `--seed` değerinden iki yön için iki farklı tohum türetilir. Aynı seed ve aynı paket
+  sırası aynı kayıpları verir, ama iki yönün kayıpları birbirinden bağımsızdır.
+- **Statik ARP, kapalı IPv6.** Aksi halde bu paketler de kayba uğrar ve ölçümü bozar.
+- **Varsayılan hız 250 kbit/s**, 802.15.4'ün nominal hızıdır. netem, 14 byte'lık Ethernet
+  başlığını da sayar. 802.15.4'ün kendi çerçeve yapısı ve kanal erişimi (CSMA/CA) emüle edilmez.
+
+## 4. Ağ kontrolü (sudo gerekir)
+
+```bash
+sudo scripts/net_up.sh
+sudo python3 scripts/check_network.py
+sudo scripts/net_down.sh
+```
+
+`configs/network_check.toml` içindeki senaryoları uygular, ping ile ölçer ve sonuçları
+`results/network_check.csv` dosyasına yazar. Her senaryoda şunlar kontrol edilir:
+
+| Kontrol | Beklenen değer |
+|---|---|
+| Ortalama RTT | `2 * (gecikme + paket_boyutu / hız)`, ±1 ms |
+| Ping kaybı | `1 - (1-p)^2`, çünkü istek de cevap da kaybolabilir (p = %5 için %9,75) |
+| Her yönün kaybı (`tc` sayaçları) | `p` |
+
+Kayıp rastgele olduğu için ölçülen değer beklenene tam eşit çıkmaz. Fark, binom dağılımının 3
+standart sapmasından küçükse kontrol geçer.
+
+## 5. İletim deneyi (sudo gerekir)
+
+```bash
+sudo scripts/net_up.sh
+sudo .venv/bin/python scripts/run_experiment.py configs/transport_lossless.toml   # netem yok
+sudo .venv/bin/python scripts/run_experiment.py configs/transport_loss10.toml     # %10 kayıp
+sudo scripts/net_down.sh
+```
+
+Her biri yaklaşık 2,7 dakika sürer (200 mesaj x 8 okuma x 100 ms). Burada `sudo python3` değil
+`.venv/bin/python` gerekir, çünkü imza kütüphaneleri `.venv` içindedir.
+
+### Protokol
+
+```
+mesaj = okuma_1 | ... | okuma_B | imza                                  (B*d + s byte)
+parça = tür 1 | algoritma 1 | mesaj ID 4 | deneme 1 | indeks 2 | toplam 2 | B 2 | veri (en fazla f)
+ACK   = tür 1 | mesaj ID 4 | deneme 1
+```
+
+- `f` yalnızca veridir; 13 byte'lık başlık buna dahil değildir.
+- İmza; algoritma, mesaj ID, B ve d alanlarını da kapsar. Bu alanlar mesajda ek yer kaplamaz.
+- Alıcı farklı denemelerin parçalarını birleştirmez. Tek parça bile eksikse deneme başarısızdır.
+- Alıcı yalnızca imza geçerliyse ACK gönderir. ACK'in kendisi imzalı değildir.
+- Gönderen, denemenin başından itibaren `n * (f + 13 + 42) * 8 / hız + timeout_ms` kadar bekler.
+  İlk terim parçaların hatta basılma süresidir (42 = Ethernet + IP + UDP başlıkları).
+- Okumalar, önceki mesaj hâlâ gönderilirken de üretilmeye devam eder.
+
+### Çıktılar: `results/<config adı>/`
+
+| `messages.csv` sütunu | Anlamı |
+|---|---|
+| `first_reading_ns`, `send_times_ns`, `ack_ns` | İlk okumanın üretimi, her denemenin başlangıcı, ACK'in gelişi (monotonik saat) |
+| `attempts`, `bytes_sent` | Deneme sayısı; bütün denemelerde gönderilen UDP verisi (başlık dahil, alttaki 42 byte hariç) |
+| `success` | Gönderen ACK aldı mı |
+| `receiver_valid` | Alıcıda imza sonucu. Boşsa mesaj hiç tamamlanmadı |
+| `queue_wait_ms` | Batch hazır olduktan sonra önceki mesajın bitmesini bekleme |
+| `latency_mean_ms` | Mesajdaki okumaların ortalama gecikmesi |
+
+`readings.csv` her okumanın gecikmesini içerir: ACK'in geldiği an eksi okumanın üretildiği an.
+Teslim edilemeyen okumalarda gecikme boştur. Bu yüzden gecikme her zaman başarı oranıyla birlikte
+verilmelidir. `success` False iken `receiver_valid` True ise mesaj ulaşmış, ACK'leri kaybolmuştur.
+
+İmzalama ve doğrulama süreleri bu bilgisayarda ölçülür, gerçek bir IoT cihazını temsil etmez.
+
+## 6. Ölçüm ızgarası (sudo gerekir)
+
+`configs/grid.yaml` içindeki bütün kombinasyonları (1400 yapılandırma, 30'ar mesaj) çalıştırır.
+`net_up.sh` gerekmez; her paralel işçi kendi namespace çiftini kurar ve kaldırır.
+
+```bash
+.venv/bin/python scripts/run_grid.py --dry-run      # sayı ve süre tahmini
+sudo .venv/bin/python scripts/run_grid.py           # başlat ya da kaldığı yerden devam et
+.venv/bin/python scripts/summarize.py               # özeti yeniden üret (ölçüm sürerken de olur)
+```
+
+- **Durdurma ve devam:** Ctrl-C ile durdurulabilir. Aynı komut tamamlananları atlar; o sırada
+  yarım kalan yapılandırmalar baştan ölçülür.
+- **Parametre değişirse** koşucu eski ve yeni sonuçları karıştırmaz, hata verip durur.
+- **Seed:** Her yapılandırmanın seed'i ana seed ve adından türetilir.
+- **Zaman aşımı:** `timeout_ms = 2 * gecikme + 50`; parçaların hatta basılma süresi ayrıca eklenir.
+- `--workers` paralel işçi sayısını, `--limit N` yalnızca N yapılandırma çalıştırmayı sağlar.
+
+### Özet tablo: `results/grid_summary.csv`
+
+| Sütun | Anlamı |
+|---|---|
+| `latency_mean_ms`, `latency_median_ms`, `latency_p95_ms` | Teslim edilen okumaların gecikmesi |
+| `latency_no_queue_mean_ms` | Önceki mesajın bitmesini bekleme hariç gecikme |
+| `success_rate`, `attempts_mean` | Mesaj başarı oranı ve ortalama deneme (başarısızlar dahil) |
+| `bytes_per_reading` | Gönderilen UDP verisi / üretilen okuma |
+| `bytes_per_delivered_reading` | Gönderilen UDP verisi / teslim edilen okuma |
+| `deadline_miss_rate` | Deadline'ı aşan **veya hiç teslim edilmeyen** okumaların oranı |
+| `late_rate` | Yalnızca teslim edilip deadline'ı aşanların oranı |
+| `utilization`, `overloaded` | Ortalama gönderim süresi / batch'in dolma süresi; 1'den büyükse ağ yetişemiyor |
+| `model_success`, `model_attempts` | Analitik modelin öngörüsü |
+
+Aşırı yüklü yapılandırmalarda kuyruk sürekli büyür, bu yüzden `latency_mean_ms` gönderilen mesaj
+sayısına bağlıdır. Yapılandırmaları karşılaştırırken `latency_no_queue_mean_ms` kullanılmalıdır.
+
+Deadline varsayılan olarak 2000 ms'dir ve yalnızca özette kullanılır; başka bir değer için
+`scripts/summarize.py --deadline-ms 5000` yeterlidir, ölçümü tekrarlamak gerekmez.
+
+## Testler (sudo gerekmez)
+
+```bash
+.venv/bin/python -m pytest
+```

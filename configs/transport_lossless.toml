@@ -1,0 +1,21 @@
+# Uçtan uca iletim, netem olmadan.
+# İki yapılandırma arasındaki tek fark loss_pct'dir.
+seed = 42
+
+[message]
+algorithm = "Falcon-512"
+batch = 8                   # B: bir imzayla gönderilen okuma sayısı
+reading_bytes = 32          # d
+messages = 200
+reading_interval_ms = 100   # okumalar bu aralıkla üretilir (gönderim sürerken de)
+
+[transport]
+fragment_bytes = 100        # f: parça başına veri, 13 byte'lık başlık hariç
+timeout_ms = 200            # parçaların hatta basılma süresine eklenen ACK bekleme payı
+max_attempts = 10
+port = 5005
+
+[network]                   # tek yön değerleri
+delay_ms = 0
+loss_pct = 0
+rate_kbit = 0               # 0: sınırsız

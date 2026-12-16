@@ -1,0 +1,25 @@
+# Ölçüm ızgarası. scripts/run_grid.py "grid" altındaki bütün kombinasyonları çalıştırır.
+
+seed: 42                  # her yapılandırmanın kendi seed'i bundan ve adından türetilir
+messages: 30              # yapılandırma başına mesaj
+
+grid:
+  algorithm: [Falcon-512, ML-DSA-44, ML-DSA-65, SLH-DSA-SHA2-128s, Ed25519]
+  batch: [1, 2, 5, 10, 20]               # B
+  loss_pct: [0, 1, 2, 5, 10, 15, 20]     # p, tek yön
+  delay_ms: [10, 50, 100, 200]           # tek yön
+  fragment_bytes: [50, 100]              # f, başlık hariç
+
+fixed:
+  reading_bytes: 32                      # d
+  reading_interval_ms: 100
+  max_attempts: 10
+  rate_kbit: 250                         # 802.15.4 nominal hızı
+  port: 5005
+
+# timeout_ms = 2 * delay_ms + timeout_margin_ms (parçaların hatta basılma süresi ayrıca eklenir).
+# Pay; ACK'in gönderimini ve alıcıdaki doğrulamayı karşılar.
+timeout_margin_ms: 50
+
+# Yalnızca özet hesabında kullanılır; değiştirince deneyi tekrarlamak gerekmez.
+deadline_ms: 2000
