@@ -137,7 +137,8 @@ algoritma ve B, okuma başına enerji, geçen süre. Sunan kişi saldırıyı tu
 - **Downgrade kolay:** taban 1'de saldırı sırasında okumaların %85-95'i kategori 1'e düşüyor.
 - **Histerezis downgrade'i engellemiyor.** Yalnızca değişim sayısını biraz azaltıyor, enerjiyi de biraz artırıyor.
 - **Taban 2 engelliyor, ama saldırıyı enerji saldırısına çeviriyor:** sürekli saldırıda enerji saldırısız durumun
-  yaklaşık 12 katı. Sebep kural 3: uygun seçenek kalmayınca en yüksek başarı için B = 1'e iniliyor.
+  yaklaşık 12 katı. Sebep kural 3: uygun seçenek kalmayınca en yüksek başarı için çoğunlukla B = 2'ye iniliyor
+  (B = 1 ile parça sayısı aynı, yani başarı aynı; B = 2 ağı daha az yükler).
 - Saldırı bitince ilk seçime dönüş 1,5-6 dakika sürüyor; pencere eski kayıpları unutana kadar.
 
 ## 9. Karar verilmesi gerekenler
