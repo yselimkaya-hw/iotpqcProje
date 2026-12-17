@@ -286,6 +286,7 @@ doğrulanması için geçerlidir; seçici ve yeni ölçümler f = 50 ve 98 kulla
 
 | Çıktı | İçerik |
 |---|---|
+| `firmware/README.md`, `results/firmware_*.csv` | Cortex-M4 stack, flash ve statik RAM ölçümü (QEMU) |
 | `results/SUMMARY.md` | **Bütün bulguların özeti, tablolar ve sınırlılıklar** |
 | `results/figures/paper/` | Makale şekilleri (tr ve en) |
 | `results/figures/crossover_map.pdf` | Ana şekil: kayıp ve E_byte/E_cycle oranına göre algoritma geçişi |

@@ -45,3 +45,13 @@ Kararlar:
 - **Koşudan önceki öngörü** (netem'in aynı seed'lerdeki kayıplarıyla): teslim 500, 500, 500, 498, 499, 499, 498,
   495. Son koşulda deneme sayısı modelden biraz yüksek çıkmalı (2,72'ye karşı 2,56); seed'den geliyor.
   Tekrar görmek için: `scripts/analyze_falcon_padded.py --predict`.
+
+### 2. Firmware bellek ölçümü (00:15-00:25)
+Dört uygulamanın dördü de derlendi ve çalıştı; atlanan yok. Sonuçlar: `results/SUMMARY.md` bölüm 8. Kararlar:
+- **`newlib` kurulu değil** (kurmak sudo ister). pqm4'ün kendi test düzeni onu gerektirdiği için küçük bir
+  düzenek yazdım: başlangıç kodu, linker script ve dört `string.h` fonksiyonu. Algoritma kodu değiştirilmedi.
+- **pqm4 kaynakları repoya konmadı**; `firmware/bench/fetch.sh` sabit commit'ten indirir (bu gece indi).
+- Falcon için pqm4'ün `fndsa_provisional-512` uygulaması: cihaz modelindeki değerlerin kaynağı da o.
+- İmzalama ve doğrulama için ayrı programlar derlendi; flash, sensör ve alıcı rolleri için ayrı okunabiliyor.
+- **`device.yaml` değiştirilmedi:** fark en çok 108 byte ve hiçbir RAM kararını değiştirmiyor.
+- QEMU'da süre ölçülmedi; nedeni `firmware/README.md`'de.

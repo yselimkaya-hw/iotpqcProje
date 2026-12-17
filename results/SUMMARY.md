@@ -232,7 +232,9 @@ Stres, taban 1, ≥ 64 KB'de çözümsüz koşullar: p ≥ %10'un hepsi (24); p 
 
 **Cihaz ve enerji**
 - Cihaz değerleri gerçek ölçüm değildir: imzalama cycle'ı ve stack'i pqm4'ten, akımlar STM32F407 ve CC2420
-  datasheet'lerinden alındı. `firmware/` ölçümleriyle doğrulanacak.
+  datasheet'lerinden alındı. Stack değerleri QEMU'da doğrulandı (bölüm 8); süre ve enerji için gerçek kart gerekir.
+- pqm4'ün geçici FN-DSA sürümü ile ağ geçidindeki liboqs Falcon'u karşılıklı çalışmaz: sensör firmware'i ve
+  ağ geçidi aynı sürümü kullanmalıdır. Model için yalnızca boyut ve süre kullanıldığından sonuçlar etkilenmez.
 - pqm4 cycle'ları 24 MHz'de, flash beklemesi olmadan ölçülmüş; 168 MHz'de gerçek süre daha uzun olabilir.
 - Falcon'un cycle değeri geçici bir FN-DSA sürümünden ve yalnızca 10 çalıştırmadan geliyor. Falcon'un
   enerjisinin çoğu imzalama olduğu için geçiş noktaları bu değere duyarlıdır.
@@ -258,7 +260,7 @@ Stres, taban 1, ≥ 64 KB'de çözümsüz koşullar: p ≥ %10'un hepsi (24); p 
 | 1. Parametrelerin gecikme ve başarıya etkisi | Tamam |
 | 2. Analitik modelin doğruluğu | Tamam |
 | 3. Model tabanlı seçici sabit seçimlere göre ne kazandırıyor, küçük bir ağaç ona ne kadar yaklaşıyor? | Tamam (bölüm 7) |
-| 4. RAM'in etkisi | Literatür değerleriyle tamam; firmware ölçümü bekleniyor. Yalnızca imzalama tarafı incelendi: alıcının doğrulama stack'i ve birleştirme tamponu kapsam dışı |
+| 4. RAM'in etkisi | Tamam: imzalama bölüm 1'de, doğrulama ve birleştirme bölüm 8'de. Stack QEMU'da ölçüldü; gerçek kart yok |
 | 5. Downgrade saldırısına karşı koruma | Yapılmadı, sıradaki aşama |
 
 ## 6. Şekiller ve üreten scriptler
@@ -346,3 +348,38 @@ Sonuç: ML'in değeri daha iyi seçim değil, kuyruk benzetimi yapmadan yaklaş�
 kullanılırsa çalışma anında bir başarı kontrolüyle desteklenmelidir.
 
 Dayanak: `fig6_tree.pdf`, `results/tree_evaluation.csv`, `configs/ml.yaml`, `firmware/selector/`.
+
+## 8. Firmware bellek ölçümü (araştırma sorusu 4)
+
+QEMU `mps2-an386` (Cortex-M4), pqm4 uygulamaları, 50 imza. Süre ölçülmedi: QEMU gerçek zamanlamayı vermez.
+
+| Uygulama | İşlem | Stack (byte) | pqm4 | Fark | Flash (byte) | Statik RAM |
+|---|---|---|---|---|---|---|
+| Falcon-padded-512 m4f | imzalama | 41.904 | 41.952 | −48 | 40.640 | 0 |
+| Falcon-padded-512 m4f | doğrulama | 2.984 | 2.976 | +8 | 10.976 | 0 |
+| ML-DSA-44 m4f | imzalama | 44.816 | 44.816 | 0 | 25.036 | 0 |
+| ML-DSA-44 m4f | doğrulama | 8.912 | 8.912 | 0 | 17.704 | 0 |
+| ML-DSA-44 m4fstack | imzalama | 4.912 | 5.020 | −108 | 25.076 | 0 |
+| ML-DSA-44 m4fstack | doğrulama | 2.576 | 2.584 | −8 | 17.864 | 0 |
+| ML-DSA-65 m4fstack | imzalama | 6.448 | 6.556 | −108 | 24.624 | 0 |
+| ML-DSA-65 m4fstack | doğrulama | 2.576 | 2.584 | −8 | 17.736 | 0 |
+
+- Fark en çok %2,2; derleyici sürümünden gelebilir (pqm4 gcc 11.3, burada 16.2), ayrıca incelenmedi.
+- Ölçülen stack'ler kullanılsa hiçbir (uygulama, B, f) için "bütçeye sığar" kararı değişmiyor. Bu yüzden
+  `configs/device.yaml` pqm4 değerleriyle bırakıldı ve seçimler aynı.
+
+**Alıcı da kısıtlı cihaz olsaydı** (f = 98). Gereken RAM = doğrulama stack'i + birleştirme tamponu + gelen parça:
+
+| Uygulama | Doğrulama stack'i | Birleştirme tamponu, B = 1 / 20 | Toplam, B = 1 / 20 | Açık anahtar RAM'deyse |
+|---|---|---|---|---|
+| Falcon-padded-512 m4f | 2.984 | 699 / 1.308 | 3.794 / 4.403 | +897 |
+| ML-DSA-44 m4f | 8.912 | 2.456 / 3.064 | 11.479 / 12.087 | +1.312 |
+| ML-DSA-44 m4fstack | 2.576 | 2.456 / 3.064 | 5.143 / 5.751 | +1.312 |
+| ML-DSA-65 m4fstack | 2.576 | 3.346 / 3.955 | 6.033 / 6.642 | +1.952 |
+
+- **Doğrulama hiçbir seçimi 16 KB'de engellemiyor; RAM kısıtı imzalamadan geliyor.** Falcon imzalamada en çok
+  belleğe ihtiyaç duyanlardan biri, doğrulamada ise en az isteyen.
+- Tablo aynı anda tek mesaj birleştiren alıcı içindir. Birden çok sensörden iç içe mesaj alan bir alıcı, her biri
+  için ayrı birleştirme tamponu ister; büyük imzalar (ML-DSA) burada daha pahalıdır.
+
+Dayanak: `results/firmware_memory.csv`, `results/firmware_receiver.csv`, `firmware/README.md`.

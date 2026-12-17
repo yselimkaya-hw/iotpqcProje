@@ -1,0 +1,9 @@
+algorithm,implementation,operation,stack_bytes,pqm4_stack_bytes,difference_bytes,difference_pct,flash_bytes,static_ram_bytes,signatures,liboqs_accepts
+Falcon-padded-512,m4f,sign,41904,41952,-48,-0.11,40640,0,50,
+Falcon-padded-512,m4f,verify,2984,2976,8,0.27,10976,0,50,
+ML-DSA-44,m4f,sign,44816,44816,0,0.0,25036,0,50,True
+ML-DSA-44,m4f,verify,8912,8912,0,0.0,17704,0,50,True
+ML-DSA-44,m4fstack,sign,4912,5020,-108,-2.15,25076,0,50,True
+ML-DSA-44,m4fstack,verify,2576,2584,-8,-0.31,17864,0,50,True
+ML-DSA-65,m4fstack,sign,6448,6556,-108,-1.65,24624,0,50,True
+ML-DSA-65,m4fstack,verify,2576,2584,-8,-0.31,17736,0,50,True
