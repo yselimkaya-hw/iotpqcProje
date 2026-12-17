@@ -112,9 +112,9 @@ class Candidate:
         raise ValueError(name)
 
 
-def evaluate(dev: Device, impl: Implementation, batch: int, scenario: Scenario, cond: Condition,
-             settings: Settings) -> Candidate:
-    """Adayı analitik modelle değerlendirir; kuyruk, model dağılımından Lindley ile hesaplanır."""
+def model_inputs(impl: Implementation, batch: int, scenario: Scenario, cond: Condition,
+                 settings: Settings) -> tuple[Config, analytic.Costs, queueing.Service]:
+    """Adayın ağ yapılandırması, maliyetleri ve servis süresi dağılımı."""
     link = settings.link
     cfg = Config(seed=0, algorithm=impl.algorithm, batch=batch, reading_bytes=link["reading_bytes"],
                  messages=1, reading_interval_ms=scenario.interval_ms,
@@ -124,7 +124,13 @@ def evaluate(dev: Device, impl: Implementation, batch: int, scenario: Scenario, 
                  loss_pct=cond.loss_pct, rate_kbit=link["rate_kbit"])
     costs = analytic.Costs(impl.signature_bytes, impl.sign_ms, impl.gateway_verify_ms,
                            impl.signature_sizes)
-    service = queueing.service(cfg, costs)
+    return cfg, costs, queueing.service(cfg, costs)
+
+
+def evaluate(dev: Device, impl: Implementation, batch: int, scenario: Scenario, cond: Condition,
+             settings: Settings) -> Candidate:
+    """Adayı analitik modelle değerlendirir; kuyruk, model dağılımından Lindley ile hesaplanır."""
+    cfg, costs, service = model_inputs(impl, batch, scenario, cond, settings)
     rho = queueing.utilization(service.mean, batch, scenario.interval_ms)
 
     # Deneme, byte ve enerji her parça sayısı için ayrı hesaplanır, olasılıkla ağırlıklandırılır.
@@ -149,7 +155,7 @@ def evaluate(dev: Device, impl: Implementation, batch: int, scenario: Scenario, 
         waits = queueing.lindley_waits(services, batch * scenario.interval_ms)
         latency = (analytic.batch_wait_mean_ms(batch, scenario.interval_ms)
                    + float(np.mean((waits + services)[delivered])))
-    ram = dev.ram_bytes(impl, batch, link["reading_bytes"], cond.fragment_bytes)
+    ram = dev.ram_bytes(impl, batch, cfg.reading_bytes, cond.fragment_bytes)
     return Candidate(impl=impl, batch=batch, ram_bytes=ram, rho=rho, success_rate=success,
                      on_time=on_time, latency_ms=latency, radio_uj=radio / batch,
                      sign_uj=sign / batch,

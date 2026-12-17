@@ -255,6 +255,9 @@ doğrulanması için geçerlidir; seçici ve yeni ölçümler f = 50 ve 98 kulla
 # Duyarlılık: değişken uzunluklu Falcon; %99,5 başarı eşiği
 .venv/bin/python scripts/select_report.py --exclude Falcon-padded-512 --results results/duyarlilik_degisken_falcon
 .venv/bin/python scripts/select_report.py --min-success 0.995 --results results/duyarlilik_esik_995
+# Araştırma sorusu 3: sabit seçimler ve kural; karar ağacı (firmware/selector/tree_data.h'yi de yazar)
+.venv/bin/python scripts/compare_baselines.py
+.venv/bin/python scripts/train_tree.py
 # Makale şekilleri (yukarıdakiler tr ve en için çalıştıktan sonra)
 .venv/bin/python scripts/paper_figures.py
 ```

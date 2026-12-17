@@ -257,7 +257,7 @@ Stres, taban 1, ≥ 64 KB'de çözümsüz koşullar: p ≥ %10'un hepsi (24); p 
 |---|---|
 | 1. Parametrelerin gecikme ve başarıya etkisi | Tamam |
 | 2. Analitik modelin doğruluğu | Tamam |
-| 3. ML seçici, modelden ve sabit seçimlerden iyi mi? | **Yapılmadı.** Eldeki seçici analitik modele dayanır; sabit seçimlerle karşılaştırma da yok |
+| 3. Model tabanlı seçici sabit seçimlere göre ne kazandırıyor, küçük bir ağaç ona ne kadar yaklaşıyor? | Tamam (bölüm 7) |
 | 4. RAM'in etkisi | Literatür değerleriyle tamam; firmware ölçümü bekleniyor. Yalnızca imzalama tarafı incelendi: alıcının doğrulama stack'i ve birleştirme tamponu kapsam dışı |
 | 5. Downgrade saldırısına karşı koruma | Yapılmadı, sıradaki aşama |
 
@@ -275,5 +275,74 @@ Stres, taban 1, ≥ 64 KB'de çözümsüz koşullar: p ≥ %10'un hepsi (24); p 
 | `fig5_repeat_distribution.pdf` | ρ ≈ 1'de bekleme dağılımı | `analyze_repeats.py` |
 | `figS1_falcon_variants.pdf` | Ek: sabit ve değişken Falcon | `compare_falcon.py` |
 | `figS2_crossover_all.pdf` | Ek: geçiş haritası, bütün senaryolar | `select_report.py` |
+| `fig6_tree.pdf` | Taban 1 için karar ağacı | `train_tree.py` |
 
 Scriptler `--lang tr` ve `--lang en` ile çalıştırıldıktan sonra `scripts/paper_figures.py` şekilleri toplar.
+
+## 7. Araştırma sorusu 3: sabit seçimler, basit kural ve karar ağacı
+
+Analiz dondurulduktan sonra eklendi (18 Aralık 2026). Bütün sayılar modeldendir, ağda ölçülmemiştir.
+
+### 7a. Sabit seçimler ve kural
+
+Yalnızca çözümü olan durumlar sayılır. **Tasarruf**, iki yöntemin de uygulanabilir olduğu durumlarda
+seçicinin okuma başına enerjiyi ortalama ne kadar azalttığıdır. Deadline'ı tutmayan durumlara kararsız
+kuyruk ve teslim edilemeyen mesajlar da dahildir. 128 KB sonuçları taban 1 ve 2'de 64 KB ile aynıdır.
+
+| Taban, RAM (çözümlü durum) | Yöntem | Uygulanamaz | Ortalama tasarruf | Deadline'ı tutmayan |
+|---|---|---|---|---|
+| 1, 64 KB (128) | hep ML-DSA-44 B=1 | 70 | %85,3 | 70 |
+| | hep Falcon-padded B=1 | 22 | %83,7 | 22 |
+| | hep ML-DSA-44 B=10 | 82 | %0,0 | 82 |
+| | hep Falcon-padded B=5 | 16 | %43,1 | 16 |
+| | kural tabanlı | 25 | %3,2 | 25 |
+| 1, 16 KB (71) | hep ML-DSA-44 B=1 | 13 | %85,2 | 13 |
+| | hep ML-DSA-44 B=10 | 26 | %0,0 | 26 |
+| | kural tabanlı | 6 | %0,0 | 6 |
+| 2, 64 KB (71) | hep ML-DSA-44 B=1 | 13 | %85,1 | 13 |
+| | hep ML-DSA-44 B=10 | 25 | %0,0 | 25 |
+| | kural tabanlı | 5 | %0,0 | 5 |
+| 3, 64 KB (69) | dört sabit seçimin hepsi | 69 | - | - |
+| | kural tabanlı | 11 | %0,0 | 11 |
+
+- Falcon sabit seçimleri 16 KB'de RAM'e, taban 2 ve 3'te güvenlik tabanına takılır: 0 uygulanabilir durum.
+- **Seçicinin kazancı iki türlüdür.** B = 1'e göre kazanç enerjidir (yaklaşık %85). ML-DSA-44 B = 10'a göre
+  ise enerji kazancı yoktur: uygulanabildiği her yerde zaten en iyi seçimdir, ama çözümü olan 128 durumun
+  82'sinde kısıtları bozar. Orada kazanç, çalışır kalmaktır.
+- Basit kural, geçerli olduğu yerde neredeyse seçici kadar iyidir; taban 1, 64 KB'de 128 durumun 25'inde
+  kısıtları bozar. Kuralın eşikleri analiz tabloları bilinerek yazıldı, yani bu karşılaştırma kuraldan yanadır.
+
+Dayanak: `results/baseline_summary.csv`, `results/baseline_cases.csv`, `configs/baselines.yaml`.
+
+### 7b. Karar ağacı (derinlik 4)
+
+Her güvenlik tabanı için ayrı ağaç. Girdiler: kayıp, gecikme, parça boyutu, okuma aralığı, RAM. Eğitim
+senaryo başına 800, test 400 rastgele koşul (p %0-20, D 10-200 ms, f 50-98). Eğitim türü test kümesine
+bakmadan, ayrı bir doğrulama kümesiyle seçildi.
+
+| Taban | Yöntem | Doğruluk (çözümlü koşullarda) | Enerji regret'i: ort. / en çok | Kısıtı bozan | Çözüm varken "yok" |
+|---|---|---|---|---|---|
+| 1 | ağaç | %76,7 | %5,0 / %139,6 | %16,3 | %0 |
+| 1 | kural | %51,7 | %58,6 / %361,2 | %9,5 | %0 |
+| 2 | ağaç | %76,6 | %14,4 / %94,6 | %3,7 | %4,8 |
+| 2 | kural | %80,0 | %4,8 / %89,5 | %15,2 | %0 |
+| 3 | ağaç | %86,5 | %6,3 / %142,1 | %7,7 | %0 |
+| 3 | kural | %77,1 | %0,0 / %0,0 | %22,9 | %0 |
+
+Regret yalnızca seçilen çift uygulanabilirse hesaplanır; kısıt bozan seçimler ayrı sütundadır.
+
+- **Bütün koşullardaki doğruluk yanıltıcıdır.** Taban 2'de %96,3 görünür, ama koşulların %88,3'ünde zaten
+  seçenek yoktur ve hep "yok" demek de %88,3 verir. Anlamlı olan, çözümlü koşullardaki doğruluktur.
+- **Ağaç öğretmeninin yerini tutmuyor.** Taban 1'de çözümlü koşulların altıda birinde kısıt bozan bir çift
+  öneriyor. Basit kurala üstünlüğü de her tabanda geçerli değil.
+- **Görülmemiş okuma aralığına genellemiyor:** bir senaryo eğitimden çıkarılınca o senaryodaki doğruluk
+  %4,5 ile %91,7 arasında, çoğunda %50'nin altında. Ağaç, cihazın çalışacağı T_s için eğitilmelidir.
+- Taban 1 ve 3'te seçilen tür yalnızca çözümlü koşullarla eğitildi, "seçenek yok" diyemez; bunu çalışma
+  anında başarı oranına bakarak anlamak gerekir.
+- **Boyut:** ağaç başına 61 byte tablo (15 düğüm x 3 byte + 16 yaprak). Cortex-M4 için derlenince üç tabanın
+  tabloları 221 byte, kod 80 byte, statik RAM 0.
+
+Sonuç: ML'in değeri daha iyi seçim değil, kuyruk benzetimi yapmadan yaklaşık seçim yapabilmek. Sensörde
+kullanılırsa çalışma anında bir başarı kontrolüyle desteklenmelidir.
+
+Dayanak: `fig6_tree.pdf`, `results/tree_evaluation.csv`, `configs/ml.yaml`, `firmware/selector/`.

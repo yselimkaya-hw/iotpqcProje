@@ -12,8 +12,9 @@ doğruluyor ve ACK gönderiyor.
    başarı oranını nasıl etkiliyor?
 2. Analitik model: n = ceil((B*d + s)/f), q = (1-p)^(n+1), beklenen deneme = 1/q.
    Bu model ölçümleri ne kadar iyi açıklıyor?
-3. Her koşul için en iyi (algoritma, B) çiftini seçen bir ML seçici, analitik modelden
-   ve sabit seçimlerden daha mı iyi?
+3. Analitik model tabanlı (algoritma, B) seçici, sabit seçimlere ve elle yazılmış basit bir
+   kurala göre ne kazandırıyor? Onun seçimlerini öğrenen küçük bir karar ağacı (derinlik <= 4),
+   görülmemiş koşullarda ona ne kadar yaklaşıyor ve sensörde kaç byte tutuyor?
 4. Cihaz RAM'i (doğrulama stack'i + birleştirme tamponu) seçimi nasıl kısıtlıyor?
 5. Adaptif seçici, kayıp enjekte eden bir saldırgana karşı (downgrade) nasıl korunur?
 

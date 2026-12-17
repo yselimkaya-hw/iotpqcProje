@@ -1,0 +1,13 @@
+# Araştırma sorusu 3: seçicinin karşılaştırıldığı basit yöntemler.
+# Uygulama (m4f / m4fstack) her yöntemde aynı kuralla seçilir: RAM'e sığanların en ucuzu.
+fixed:
+  - {name: "hep ML-DSA-44 B=1", algorithm: ML-DSA-44, batch: 1}
+  - {name: "hep Falcon-padded B=1", algorithm: Falcon-padded-512, batch: 1}
+  - {name: "hep ML-DSA-44 B=10", algorithm: ML-DSA-44, batch: 10}
+  - {name: "hep Falcon-padded B=5", algorithm: Falcon-padded-512, batch: 5}
+
+# Kural tabanlı seçici (src/baselines.py). Yalnızca kayıp, T_s, deadline, taban ve RAM'e bakar;
+# gecikmeyi ve parça boyutunu bilmez. Eşikler sonuçlara göre AYARLANMADI, bir kez yazıldı.
+rule:
+  low_loss_pct: 2                 # bu kayba kadar ML-DSA-44, üstünde Falcon (taban ve RAM izin verirse)
+  batch_by_loss: [[2, 10], [5, 5], [100, 2]]   # [kayıp üst sınırı %, en büyük B]

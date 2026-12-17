@@ -1,0 +1,25 @@
+# Gece günlüğü (18 Aralık 2026)
+
+## Ayrıntılı günlük
+
+### 0. Başlangıç (00:05)
+- `gece-calismasi` dalı `falcon-uzunluk`'un son commit'inden (`e59d42d`) açıldı. 103 test geçti.
+- **Pil:** bilgisayar prizde değildi, %48. Karar: her adımdan sonra commit, uzun hesap yok.
+- Araçlar: arm-none-eabi-gcc 16.2.0 ve qemu-system-arm 11.1.4 kurulu.
+
+### 1. Araştırma sorusu 3 (00:05-00:15)
+Sonuçlar: `results/SUMMARY.md` bölüm 7. Kararlar:
+- **Uygulama seçimi:** sabit yöntemler de RAM'e sığan en ucuz uygulamayı (m4f / m4fstack) kullanır. Yoksa 16
+  KB'de haksız yere hepsi elenirdi.
+- **Yalnızca çözümü olan durumlar sayılır.** Çözümsüz durum hiçbir yöntemin suçu değildir.
+- **Deadline:** kararsız kuyrukta zamanında oranı 0 sayılır, teslim edilmeyen okuma geç sayılır.
+- **Kural bir kez yazıldı, sonuçlara göre ayarlanmadı.** Ama eşikleri (%2, %5) seçim tablolarını bilerek
+  yazdım; SUMMARY'de belirtildi.
+- **Her güvenlik tabanına ayrı ağaç:** taban bir politikadır, öğrenilen bir değere bağlı olmamalı. Bu, 5.
+  soru (downgrade) için de gerekli.
+- **Eğitim verisi ızgara değil rastgele koşullar:** ızgara p = 5, 10, 15 gibi seyrek noktalar içeriyor, eşik
+  öğrenmeye yetmiyor. Yalnızca ızgarayla eğitilen ağaç da tabloda.
+- **İki eğitim türü denendi** (bütün koşullar / yalnızca çözümlüler); seçim ayrı doğrulama kümesiyle yapıldı,
+  test kümesine bakılmadı.
+- `scikit-learn` `.venv` içine kuruldu ve `requirements.txt`'ye eklendi (sudo gerekmedi).
+- `src/selector.py`'de küçük bir yeniden düzenleme var; ana seçimlerin 2016'sı da birebir aynı çıktı.

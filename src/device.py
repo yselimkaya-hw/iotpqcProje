@@ -4,7 +4,7 @@ Bütün sayılar configs/device.yaml'dan gelir ve şimdilik literatür değeridi
 """
 
 import csv
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 
@@ -52,6 +52,11 @@ class Device:
 
     def default(self, algorithm: str) -> Implementation:
         return next(i for i in self.implementations if i.algorithm == algorithm and i.default)
+
+    def without(self, algorithms) -> "Device":
+        """Verilen algoritmalar aday listesinden çıkarılmış kopya."""
+        return replace(self, implementations=tuple(i for i in self.implementations
+                                                   if i.algorithm not in algorithms))
 
     # --- çerçeve ---
 

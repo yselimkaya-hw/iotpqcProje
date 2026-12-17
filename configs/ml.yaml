@@ -1,0 +1,12 @@
+# Araştırma sorusu 3b: analitik modelin seçimlerini öğrenen küçük karar ağacı.
+seed: 20261218
+max_depth: 4
+min_samples_leaf: 10          # tek tük örneğe göre dallanmasın
+
+# Eğitim ve test koşulları sürekli aralıklardan bağımsız çekilir (aynı koşul iki kümede de olmaz).
+train_conditions: 800         # senaryo başına ağ koşulu; her biri 3 RAM bütçesiyle kullanılır
+test_conditions: 400
+ranges:
+  loss_pct: [0, 20]
+  delay_ms: [10, 200]
+  fragment_bytes: [50, 98]

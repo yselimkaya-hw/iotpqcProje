@@ -10,7 +10,6 @@ hem tr hem en için çalıştırılmış olmalıdır.
 
 import shutil
 import sys
-from dataclasses import replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -118,9 +117,8 @@ def draw_energy(lines: list[dict], bars: list[dict], path: Path, t: dict) -> Non
 
 
 def main() -> None:
-    dev, settings = device.load(), selector.load_settings()
-    dev = replace(dev, implementations=tuple(i for i in dev.implementations
-                                             if i.algorithm not in settings.exclude))
+    settings = selector.load_settings()
+    dev = device.load().without(settings.exclude)
     lines, bars = energy_table(dev, settings), breakdown_table(dev, settings)
     experiment.write_csv(ROOT / "results" / "energy_comparison.csv", lines)
     experiment.write_csv(ROOT / "results" / "energy_breakdown.csv", bars)

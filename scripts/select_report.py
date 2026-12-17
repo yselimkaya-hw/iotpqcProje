@@ -271,8 +271,7 @@ def main() -> None:
     if args.min_success:
         settings = replace(settings, min_success=args.min_success)
     excluded = settings.exclude if args.exclude is None else args.exclude
-    dev = replace(dev, implementations=tuple(i for i in dev.implementations
-                                             if i.algorithm not in excluded))
+    dev = dev.without(excluded)
     figures = args.results / "figures" / ("" if args.lang == "tr" else args.lang)
     args.results.mkdir(parents=True, exist_ok=True)
 
