@@ -48,6 +48,7 @@ class Settings:
     scenarios: tuple[Scenario, ...]
     min_on_time: float
     min_success: float          # modelin başarı tahmini için eşik (güvenlik payı buraya konur)
+    exclude: tuple[str, ...]    # ana raporda aday olmayan algoritmalar
     floors: tuple[int, ...]
     ram_budgets_kb: tuple[int, ...]
     conditions: tuple[Condition, ...]
@@ -61,7 +62,8 @@ def load_settings(path: Path = SCENARIO_FILE) -> Settings:
     return Settings(
         scenarios=tuple(Scenario(name, s["interval_ms"], s["deadline_ms"])
                         for name, s in raw["scenarios"].items()),
-        min_on_time=raw["min_on_time"], min_success=raw["min_success"], floors=tuple(raw["nist_floors"]),
+        min_on_time=raw["min_on_time"], min_success=raw["min_success"],
+        exclude=tuple(raw.get("exclude", [])), floors=tuple(raw["nist_floors"]),
         ram_budgets_kb=tuple(raw["ram_budgets_kb"]),
         conditions=tuple(Condition(p, d, f) for f in axes["fragment_bytes"]
                          for d in axes["delay_ms"] for p in axes["loss_pct"]),

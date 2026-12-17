@@ -1,0 +1,21 @@
+algorithm,implementation,batch,radio_mj,sign_mj,violations
+Falcon-padded-512,m4f,1,2.1988,17.6548,
+Falcon-padded-512,m4f,2,1.1347,8.8274,
+Falcon-padded-512,m4f,5,0.5219,3.531,
+Falcon-padded-512,m4f,10,0.3254,1.7655,
+Falcon-padded-512,m4f,20,0.2256,0.8827,deadline
+ML-DSA-44,m4f,1,10.6994,3.0982,
+ML-DSA-44,m4f,2,5.4004,1.5491,
+ML-DSA-44,m4f,5,2.2887,0.6196,
+ML-DSA-44,m4f,10,1.2319,0.3098,
+ML-DSA-44,m4f,20,0.7495,0.1549,deadline
+ML-DSA-65,m4fstack,1,17.3806,13.5478,
+ML-DSA-65,m4fstack,2,8.7511,6.7739,
+ML-DSA-65,m4fstack,5,3.6722,2.7096,
+ML-DSA-65,m4fstack,10,2.003,1.3548,deadline
+ML-DSA-65,m4fstack,20,1.1533,0.6774,deadline
+SLH-DSA-SHA2-128s,clean,1,90.8708,6016.6528,kararlılık ve başarı
+SLH-DSA-SHA2-128s,clean,2,45.5709,3008.3264,kararlılık ve başarı
+SLH-DSA-SHA2-128s,clean,5,18.7026,1203.3306,kararlılık ve başarı
+SLH-DSA-SHA2-128s,clean,10,9.8061,601.6653,kararlılık ve başarı
+SLH-DSA-SHA2-128s,clean,20,5.2901,300.8326,kararlılık ve başarı

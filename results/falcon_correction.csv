@@ -1,0 +1,13 @@
+name,wait_measured_ms,wait_model_mean_length_ms,wait_model_distribution_ms
+Falcon-512_B1_p2_D200_f98,62.6,42.9,37.7
+Falcon-512_B1_p5_D100_f98,19.3,29.2,24.4
+Falcon-512_B1_p5_D200_f98,336.0,643.4,516.2
+Falcon-512_B1_p10_D50_f98,27.1,67.4,52.9
+Falcon-512_B1_p10_D100_f98,494.8,705.4,518.1
+Falcon-512_B1_p15_D10_f98,18.8,26.5,19.6
+Falcon-512_B1_p15_D50_f98,579.1,783.4,528.1
+Falcon-512_B1_p20_D10_f98,82.0,111.5,81.5
+Falcon-512_B2_p10_D200_f98,423.6,412.4,412.4
+Falcon-512_B2_p15_D100_f98,178.5,217.3,217.3
+Falcon-512_B2_p20_D50_f98,9.1,8.0,8.0
+Falcon-512_B2_p20_D100_f98,1120.9,1443.5,1443.5

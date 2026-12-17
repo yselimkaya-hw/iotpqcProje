@@ -1,0 +1,6 @@
+scenario,seed,delay_ms,loss_pct,rate_kbit,sent,received,rtt_expected_ms,rtt_measured_ms,ping_loss_expected_pct,ping_loss_measured_pct,sensor_to_gateway_loss_pct,gateway_to_sensor_loss_pct,rtt_ok,ping_loss_ok,direction_loss_ok
+kisitsiz,42,0,0,0,300,300,0.0,0.051,0.0,0.0,0.0,0.0,True,True,True
+yalniz-gecikme,42,20,0,0,300,300,40.0,40.086,0.0,0.0,0.0,0.0,True,True,True
+yalniz-hiz,42,0,0,250,300,300,6.784,6.831,0.0,0.0,0.0,0.0,True,True,True
+yalniz-kayip,42,0,5,0,2000,1793,0.0,0.032,9.75,10.35,5.35,5.283,True,True,True
+hepsi-birlikte,42,50,10,250,2000,1616,106.784,106.903,19.0,19.2,10.2,10.022,True,True,True

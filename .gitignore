@@ -7,6 +7,14 @@ __pycache__/
 # scripts/install_liboqs.sh tarafından üretilen yerel liboqs kurulumu
 .local/
 
-# Üretilen deney çıktıları (klasör kalır, içerik repoya girmez)
+# Üretilen deney çıktıları: repoya yalnızca özet, tablolar ve makale şekilleri girer
 results/*
 !results/.gitkeep
+!results/SUMMARY.md
+!results/*.csv
+!results/figures/
+results/figures/*
+!results/figures/paper/
+!results/duyarlilik_*/
+results/duyarlilik_*/*
+!results/duyarlilik_*/*.csv

@@ -2,13 +2,13 @@
 """Seçici raporu: her güvenlik tabanı için seçimler, çözümsüz koşullar ve geçiş haritaları.
 
 Kullanım (sudo gerekmez): .venv/bin/python scripts/select_report.py [--lang en]
-Duyarlılık: --min-success 0.995 (güvenlik payı), --exclude Falcon-512 (yalnızca sabit uzunluk);
-bu durumda ana sonuçların üzerine yazmamak için --results ile başka bir klasör verin.
+Duyarlılık: --min-success 0.995 (güvenlik payı), --exclude Falcon-padded-512 (değişken uzunluklu
+Falcon ile); bu durumda ana sonuçların üzerine yazmamak için --results ile başka bir klasör verin.
 
 Çıktılar:
     results/selection.csv             her koşul, taban, RAM bütçesi ve hedef için seçim
     results/no_option.csv             uygun seçenek olmayan koşullar ve eleyen kısıtlar
-    results/figures/crossover_map.pdf ana şekil: ML-DSA-44 <-> Falcon-512 geçişi
+    results/figures/crossover_map.pdf ana şekil: ML-DSA-44 <-> Falcon geçişi
     results/figures/crossover_all.pdf aynı harita, bütün senaryo ve gecikmeler
     results/figures/stability_*.pdf   algoritma x kayıp için kararlı ve uygulanabilir B aralığı
 """
@@ -198,12 +198,12 @@ def draw_crossover(dev, settings, path, t, scenarios, delays, fragment, height) 
 
 def print_crossover(maps: dict) -> None:
     """Nominal orandaki geçiş noktası ve geçişe neyin yol açtığı."""
-    print(f"\n### ML-DSA-44 <-> Falcon-512 geçişi (taban {MAP_FLOOR}, {MAP_RAM_KB} KB, nominal cihaz)")
+    print(f"\n### ML-DSA-44 <-> Falcon geçişi (taban {MAP_FLOOR}, {MAP_RAM_KB} KB, nominal cihaz)")
     middle = len(SCALES) // 2
     for (name, delay), (m, batches) in maps.items():
         falcon = np.flatnonzero(np.isin(m[middle], FALCON))
         if not len(falcon):
-            print(f"{name:<12} D={delay:>3}: Falcon-512 hiç seçilmiyor")
+            print(f"{name:<12} D={delay:>3}: Falcon hiç seçilmiyor")
             continue
         j = falcon[0]
         if batches[j] == 0:
@@ -264,13 +264,15 @@ def main() -> None:
     parser.add_argument("--lang", choices=list(TEXT), default="tr", help="grafiklerin dili")
     parser.add_argument("--results", type=Path, default=ROOT / "results")
     parser.add_argument("--min-success", type=float, help="modelin başarı eşiği (güvenlik payı)")
-    parser.add_argument("--exclude", nargs="+", default=[], help="aday olmayacak algoritmalar")
+    parser.add_argument("--exclude", nargs="+",
+                        help="aday olmayacak algoritmalar (varsayılan: configs/scenarios.yaml)")
     args = parser.parse_args()
     dev, settings, t = device.load(), selector.load_settings(), TEXT[args.lang]
     if args.min_success:
         settings = replace(settings, min_success=args.min_success)
+    excluded = settings.exclude if args.exclude is None else args.exclude
     dev = replace(dev, implementations=tuple(i for i in dev.implementations
-                                             if i.algorithm not in args.exclude))
+                                             if i.algorithm not in excluded))
     figures = args.results / "figures" / ("" if args.lang == "tr" else args.lang)
     args.results.mkdir(parents=True, exist_ok=True)
 

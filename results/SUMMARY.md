@@ -1,0 +1,279 @@
+# Analiz özeti
+
+Analiz 17 Aralık 2026'da donduruldu. Bu dosyadaki sayılar `results/` altındaki CSV'lerden ve analiz
+scriptlerinin çıktılarından alınmıştır. Şekiller `results/figures/paper/tr/` (Türkçe) ve
+`results/figures/paper/en/` (İngilizce) altındadır; aşağıda yalnızca dosya adları yazılır.
+
+**Kurulum.** Sensör B okumayı (32 byte) tek imzayla gönderir. Tek parça kaybolursa mesajın tamamı
+yeniden gönderilir (en fazla K = 10 deneme). Seçici; güvenlik tabanı, RAM, kararlılık (ρ < 1),
+başarı (≥ %99) ve deadline (okumaların ≥ %99'u zamanında) kısıtlarını sağlayanlar içinde okuma başına
+enerjisi en az olan (algoritma, B) çiftini seçer.
+
+| Senaryo | Okuma aralığı T_s | Deadline (varsayım) |
+|---|---|---|
+| Stres | 0,1 s | 2 s |
+| Endüstriyel | 1 s | 10 s |
+| Yavaş izleme | 10 s | 60 s |
+| Çevre izleme | 60 s | 600 s |
+
+Her senaryoda 56 ağ koşulu vardır: tek yön kayıp p = 0, 1, 2, 5, 10, 15, 20 (%), gecikme D = 10, 50,
+100, 200 ms, parça boyutu f = 50, 98 byte. Üç güvenlik tabanı ve üç RAM bütçesiyle toplam 2016 durum
+eder; bunların 747'sinde bir seçim vardır, 1269'unda uygun seçenek yoktur.
+
+**"Falcon" burada sabit uzunluklu Falcon-padded-512'dir (666 byte).** İmzalama süresinin alındığı
+pqm4 uygulaması da 666 byte üretir. Değişken uzunluklu Falcon-512 ayrıca karşılaştırılmıştır (bulgu 7).
+
+## 1. Ana bulgular
+
+1. **Kategori 1 tabanında en iyi algoritma kayba göre değişiyor: düşük kayıpta ML-DSA-44, yüksek
+   kayıpta Falcon.** 64 KB RAM ile çözümü olan 128 durumun 69'unda ML-DSA-44, 59'unda Falcon seçiliyor.
+   Nominal cihazda ve f = 98'de Falcon'un başladığı kayıp:
+
+   | Senaryo | D = 10 ms | 50 ms | 100 ms | 200 ms | Falcon'un üst sınırı |
+   |---|---|---|---|---|---|
+   | Stres | %2,25 | %1,5 | %0,875 | %0,25 | %8,625 / 4,75 / 2,625 / 0,875 (D sırasıyla) |
+   | Endüstriyel | %2,625 | %2,125 | %1,375 | %0,375 * | %10,375 (D = 200'de %10,25) |
+   | Yavaş izleme | %3,5 | %3,5 | %3,5 | %3,5 | %10,375 |
+   | Çevre izleme | %3,375 | %3,375 | %3,375 | %3,375 | %10,375 |
+
+   \* Bu panelde seçim daha yüksek kayıpta bir süre ML-DSA-44'e geri dönüyor. Harita adımı 0,125 puandır.
+
+   Dayanak: `fig1_crossover_map.pdf` (endüstriyel), `figS2_crossover_all.pdf` (bütün senaryolar),
+   `results/selection.csv`.
+
+2. **Geçişin sebebi, ML-DSA-44'ün büyük batch'i kullanamaz hale gelmesi.** Stres senaryosunda ML-DSA-44
+   geçiş noktasında uygulanabilirliğini tümüyle yitiriyor. Diğerlerinde kısıtlar B'yi küçültüyor
+   (10 → 5 veya 5 → 2) ve okuma başına enerji sıçrıyor. Dayanak: `fig1_crossover_map.pdf`,
+   `scripts/select_report.py` çıktısı.
+
+3. **İki algoritmanın enerjisi farklı yerde harcanıyor.** Endüstriyel senaryo, D = 50 ms, f = 98, p = %2,
+   B = 10: ML-DSA-44 okuma başına 1,54 mJ (%80'i radyo), Falcon 2,09 mJ (%84'ü imzalama). Bu yüzden
+   kayıp, yani yeniden gönderim, ML-DSA-44'ü daha çok etkiliyor. En ucuz uygulanabilir B ile:
+
+   | Kayıp p | ML-DSA-44 | Falcon |
+   |---|---|---|
+   | %0 | 1,00 mJ (B = 10) | 2,02 mJ (B = 10) |
+   | %3 | 3,66 mJ (B = 5) | 2,13 mJ (B = 10) |
+   | %5 | uygulanabilir değil | 2,24 mJ (B = 10) |
+   | %10 | uygulanabilir değil | 11,23 mJ (B = 2) |
+
+   Dayanak: `fig4_energy.pdf`, `results/energy_comparison.csv`, `results/energy_breakdown.csv`.
+
+4. **Taban 2 ve 3'te algoritma seçimi koşula göre değişmiyor.** Çözümü olan her durumda taban 2'de
+   ML-DSA-44, taban 3'te ML-DSA-65 seçiliyor. Bu tabanlarda Falcon (kategori 1) aday olamaz; uyarlanan
+   tek şey B'dir. 16 KB RAM'de taban 1 için de seçim hep ML-DSA-44'tür. Dayanak: `results/selection.csv`.
+
+5. **RAM iki yolla etkiliyor.** (B = 10, f = 98 için gereken RAM: Falcon 42,0 KB, ML-DSA-44 46,5 KB,
+   düşük bellekli ML-DSA-44 7,7 KB, ML-DSA-65 70,9 KB, düşük bellekli ML-DSA-65 10,1 KB.)
+   - 16 KB'de Falcon sığmıyor: taban 1'de 64 KB'ye göre 57 durum daha çözümsüz kalıyor. Kalan 71 durumda
+     düşük bellekli uygulama yüzünden enerji ortalama %34,7 artıyor.
+   - Taban 3'te 128 KB, hızlı ML-DSA-65'i mümkün kılıyor ve enerjiyi ortalama %32,4 azaltıyor. Taban 1 ve
+     2'de 64 KB'den fazlası hiçbir şey kazandırmıyor.
+
+   Dayanak: `results/selection.csv`, `configs/device.yaml`.
+
+6. **Kayıp %15 ve üstündeyken hiçbir senaryoda uygun seçenek yok.** Taban 1 ve 64 KB'de %10 kayıpta
+   yalnızca f = 98 ile çözüm var (stres senaryosunda o da yok). Ayrıntı bölüm 4'te.
+   **SLH-DSA-SHA2-128s hiç seçilmiyor:** imzalaması bu cihazda yaklaşık 45,6 s sürüyor ve mesaj başına
+   yaklaşık 6 J harcıyor. Dayanak: `fig3_stability.pdf`, `results/no_option.csv`,
+   `results/energy_breakdown.csv`.
+
+7. **Sabit ve değişken uzunluklu Falcon arasında fark genelde küçük.** (f, B) çiftlerinin yedisinde parça
+   sayısı aynı; sabit uzunluk enerjiyi en çok %0,48 artırıyor. Parça sayısının değişebildiği üç çift
+   (kayıp %1-20):
+
+   | f | B | Parça: değişken (ort.) / sabit | Enerji farkı, ort. / en çok | Başarı farkı, en kötü |
+   |---|---|---|---|---|
+   | 50 | 20 | 26,01 / 27 | +%1,89 / +%2,95 | −3,46 puan |
+   | 98 | 1 | 7,60 / 8 | +%1,23 / +%2,66 | −3,09 puan |
+   | 98 | 10 | 10,01 / 11 | +%3,01 / +%5,55 | −8,28 puan |
+
+   Değişkenden sabite geçince Falcon seçilen 120 durumun 116'sında B aynı kalıyor, 2'sinde B 10'dan 5'e
+   iniyor, 2'si çözümsüz kalıyor (stres, p = %5, D = 50, f = 98). ML-DSA-44'ten Falcon'a geçiş noktaları
+   aynı; Falcon'un üst sınırı yavaş ve çevre izlemede, endüstriyelin de çoğunda %10,75'ten %10,375'e,
+   streste D = 50'de %5,375'ten %4,75'e, D = 100'de %3'ten %2,625'e iniyor.
+   Dayanak: `figS1_falcon_variants.pdf`, `results/falcon_comparison.csv` (özet),
+   `results/falcon_variants.csv` (ayrıntı), `results/duyarlilik_degisken_falcon/secim_degisimi.csv`.
+
+8. **Hedef değişirse algoritma seçimi de değişebiliyor.** Enerji hedefiyle çözümü olan 747 durumda
+   algoritma; ACK beklerken dinleme enerjisi de sayılırsa 26, yalnızca gönderilen byte en aza indirilirse
+   138, gecikme en aza indirilirse 106 durumda farklı çıkıyor. Dayanak: `results/selection.csv`.
+
+## 2. Model doğrulaması
+
+Ölçüm: 6 kampanyada 2248 koşu, 222.500 mesaj; alıcıda geçersiz çıkan imza yok. Modelde gecikmeye
+uydurulmuş parametre yoktur. Doğrulama ölçümleri **değişken uzunluklu Falcon-512** ile yapılmıştır.
+
+**İlk ızgara (1400 koşu, T_s = 0,1 s).** Başarı oranı R² = 0,992; ortalama deneme 0,972; kuyruk hariç
+gecikme 0,976 (en az 10 teslimi olan 957 koşu). Sapmalar rastlantıyla uyumlu: |z| > 2 oranı başarıda
+%5,3, gecikmede %4,0 (beklenen yaklaşık %5). Kararsız koşu sayısı modelde 969, ölçümde 971.
+Dayanak: `fig2a_validation_success.pdf`, `fig2b_validation_latency.pdf`,
+`fig2d_validation_stability.pdf`, `results/model_vs_measured.csv`, `results/queue_grid.csv`.
+
+**Uygulanabilirlik sınırı (36 koşu, 2000'er mesaj).** "Başarı ≥ %99" kararı **30 koşuda doğrulandı,
+6'sı belirsiz, uyuşmazlık 0**. Belirsiz, ölçümün %95 güven aralığının %99'u içermesi demektir. Model
+değeri 36 koşunun 32'sinde güven aralığının içinde.
+- Toplamda ölçüm %99,024, model %99,120 (z = −2,8): model hafif iyimser görünüyor.
+- Çekirdeğin kayıp üreteci 400 başka seed ile yeniden hesaplanınca ortalama %99,1202 çıktı, yani model
+  yanlı değil. Ölçülen kadar düşük sonuç 400 seed'in 1'inde görülüyor.
+- Bu yüzden güvenlik payı eklenmedi. Eşik %99,5 olsaydı 48/2016 seçim değişirdi: 24'ünde (p = %5, f = 50)
+  Falcon B = 5'ten 2'ye iner ve enerji %136,5 artar; 24'ü (p = %10, f = 98) çözümsüz kalır.
+
+Dayanak: `results/boundary_check.csv`, `results/optimism_seeds.csv`,
+`results/duyarlilik_esik_995/secim_degisimi.csv`.
+
+**Uzun kuyruk koşuları (77 koşu, 1000'er mesaj, T_s = 0,1 s, ρ = 0,7-1).** Toplam gecikme:
+
+| Kuyruk modeli | R², hepsi (77) | R², 5 koşu hariç (72) | MAPE, hariç | Yalnızca o 5 koşu, R² |
+|---|---|---|---|---|
+| Lindley (sonlu koşu, seçicinin yöntemi) | 0,682 | **0,947** | %7,9 | −0,62 |
+| KLB | −1,600 | 0,898 | %9,4 | −13,0 |
+| Kingman | −1,685 | 0,841 | %12,7 | −13,3 |
+
+Hariç tutulan 5 koşu 1000 mesajda kararlı duruma ulaşmıyor (ρ ≥ 0,97); ölçüt modelden hesaplanır, ölçüme
+bakmaz. KLB ayrıca 2 koşuda beklemeyi belirgin fazla tahmin ediyor. Dayanak:
+`fig2c_validation_queue.pdf`, `results/queue_runs_long.csv` (`steady_state` sütunu).
+
+**T_s = 1 s doğrulaması (25 koşu, 300'er mesaj).** Hepsiyle Lindley R² = 0,194. Kararlı duruma ulaşmayan
+tek koşu (ρ ≈ 0,97) hariç tutulunca Lindley **0,964**, KLB 0,960, Kingman 0,736. Ortalama bekleme ölçümde
+289 ms, Lindley'de 339 ms. Dayanak: `results/queue_runs_validate_1s.csv`.
+
+**Falcon parça sayısı düzeltmesi.** 100.000 Falcon-512 imzası 646-665 byte, ortalama 655,06 byte. f = 98 ve
+B = 1'de mesaj bazen 7, bazen 8 parça oluyor; model artık bu dağılımı kullanıyor. T_s = 1 s'deki 8 Falcon
+B = 1 koşusunda tahmini ortalama bekleme 301 ms'den 222 ms'ye indi, ölçüm 202 ms. B = 2'de (4 koşu) tahmin
+aynı kaldı: 520 ms, ölçüm 433 ms. Düzeltme enerji hedefindeki 2016 seçimin hiçbirini değiştirmedi. Dayanak:
+`data/signature_sizes/Falcon-512.csv`, `results/falcon_correction.csv` (önceki sütun, düzeltmeden
+önceki analiz çıktısından bir kez alındı; üreten script yoktur).
+
+**ρ ≈ 0,98'de tekrar deneyi (ML-DSA-44, B = 1, p = %2, D = 200 ms; 10 seed, 300'er mesaj).** T_s = 1 s
+doğrulamasındaki uç koşunun tekrarıdır. Ortalama bekleme:
+
+| | Ortalama | Medyan |
+|---|---|---|
+| Model (20.000 koşu) | 3651 ms | 2881 ms |
+| Bu seed'ler için koşudan önce hesaplanan | 5991 ms | 4198 ms |
+| Ölçüm | 6100 ms | 4275 ms |
+
+- Dağılım testi geçiyor: KS = 0,341, %5 eşiği 0,409. 10 koşunun 9'u modelin %95 aralığında (983-10.757 ms).
+- **Ortalama testi geçmiyor:** modelde 10 koşunun ortalaması bu kadar yüksek ancak %0,6 olasılıkla çıkar.
+  KS 10 örnekle zayıf bir testtir, bu yüzden yalnızca "uyumlu" demek yanıltıcı olur.
+- Fark seed'lere düşen kayıplardan geliyor: aynı seed'lerin kayıplarıyla yapılan hesap her koşuyu
+  %1,1-2,5 farkla tutturuyor. Ölçüm her seferinde biraz yukarıda; bu küçük farkın sebebi incelenmedi.
+- Daha iyi görünen seed aranmadı. İlk uç ölçüm (758 ms) ters yönde bir rastlantıydı (modelde %0,6).
+- Sonuç: ρ 1'e bu kadar yakınken 300 mesajlık tek koşu ortalama beklemeyi güvenilir vermez; aynı ayarda
+  2,1 ile 15,2 s arası ölçüldü.
+
+Dayanak: `fig5_repeat_distribution.pdf`, `results/repeat_outlier.csv`, `scripts/analyze_repeats.py`.
+
+## 3. Seçim tabloları (hedef: enerji)
+
+Hücreler 56 koşulun kaçında neyin seçildiğini gösterir. "Yok": uygun seçenek yok. (s): pqm4'ün düşük
+bellekli uygulaması (`m4fstack`). Kaynak: `results/selection.csv`.
+
+### Taban 1 (NIST kategori ≥ 1)
+
+| RAM | Stres | Endüstriyel | Yavaş izleme | Çevre izleme |
+|---|---|---|---|---|
+| 16 KB | ML-DSA-44 (s) 11, yok 45 | ML-DSA-44 (s) 20, yok 36 | ML-DSA-44 (s) 20, yok 36 | ML-DSA-44 (s) 20, yok 36 |
+| 64 KB | ML-DSA-44 11, Falcon 9, yok 36 | ML-DSA-44 18, Falcon 18, yok 20 | ML-DSA-44 20, Falcon 16, yok 20 | ML-DSA-44 20, Falcon 16, yok 20 |
+| 128 KB | 64 KB ile aynı | 64 KB ile aynı | 64 KB ile aynı | 64 KB ile aynı |
+
+### Taban 2 (kategori ≥ 2)
+
+| RAM | Stres | Endüstriyel | Yavaş izleme | Çevre izleme |
+|---|---|---|---|---|
+| 16 KB | ML-DSA-44 (s) 11, yok 45 | ML-DSA-44 (s) 20, yok 36 | ML-DSA-44 (s) 20, yok 36 | ML-DSA-44 (s) 20, yok 36 |
+| 64 KB | ML-DSA-44 11, yok 45 | ML-DSA-44 20, yok 36 | ML-DSA-44 20, yok 36 | ML-DSA-44 20, yok 36 |
+| 128 KB | 64 KB ile aynı | 64 KB ile aynı | 64 KB ile aynı | 64 KB ile aynı |
+
+### Taban 3 (kategori ≥ 3)
+
+| RAM | Stres | Endüstriyel | Yavaş izleme | Çevre izleme |
+|---|---|---|---|---|
+| 16 KB | ML-DSA-65 (s) 9, yok 47 | ML-DSA-65 (s) 20, yok 36 | ML-DSA-65 (s) 20, yok 36 | ML-DSA-65 (s) 20, yok 36 |
+| 64 KB | 16 KB ile aynı | 16 KB ile aynı | 16 KB ile aynı | 16 KB ile aynı |
+| 128 KB | ML-DSA-65 9, yok 47 | ML-DSA-65 20, yok 36 | ML-DSA-65 20, yok 36 | ML-DSA-65 20, yok 36 |
+
+### Seçilen B (taban 1, 64 KB)
+
+| Algoritma | Stres | Endüstriyel | Yavaş izleme | Çevre izleme |
+|---|---|---|---|---|
+| ML-DSA-44 | B=10: 11 | B=10: 15, B=5: 3 | B=5: 20 | B=10: 20 |
+| Falcon | B=10: 9 | B=10: 6, B=5: 8, B=2: 4 | B=5: 12, B=2: 4 | B=10: 8, B=5: 4, B=2: 4 |
+
+## 4. "Uygun seçenek yok" koşulları
+
+Kaynak: `results/no_option.csv` (1269 satır; her satırda her kısıtın kaç adayı elediği de yazılı).
+
+**Endüstriyel, yavaş ve çevre izleme.** Üçünde de koşullar aynı ve gecikmeden bağımsız (her biri 4 D değeri):
+
+| Taban, RAM | Çözümsüz koşullar | Sayı | Tek başına kaldırılsa çözüm açan kısıt |
+|---|---|---|---|
+| 1, ≥ 64 KB | p = %10 (yalnızca f = 50); %15 ve %20 (hepsi) | 20/56 | 20'sinde başarı |
+| 1, 16 KB | p = %2 (yalnızca f = 50); %5 ve üstü (hepsi) | 36/56 | 20'sinde başarı, 16'sında RAM ya da başarı |
+| 2 ve 3, ≥ 64 KB | 1, 16 KB ile aynı | 36/56 | 20'sinde başarı, 16'sında güvenlik ya da başarı |
+| 2 ve 3, 16 KB | 1, 16 KB ile aynı | 36/56 | 36'sında başarı |
+
+**Stres.** Tek başına açan kısıt çoğu zaman yoktur; birkaç kısıt birlikte engeller:
+
+| Taban, RAM | Sayı | Tek başına kaldırılsa çözüm açan kısıt |
+|---|---|---|
+| 1, ≥ 64 KB | 36/56 | yok 13; başarı 7; kararlılık ya da başarı 5; kararlılık ya da deadline 5; kararlılık, başarı ya da deadline 4; kararlılık 2 |
+| 1, 16 KB | 45/56 | yok 30; RAM, kararlılık ya da deadline 6; RAM ya da başarı 3; başarı 3; kararlılık ya da deadline 3 |
+| 2, ≥ 64 KB | 45/56 | yok 29; güvenlik, kararlılık ya da deadline 6; başarı 4; güvenlik ya da başarı 3; kararlılık ya da deadline 3 |
+| 2, 16 KB | 45/56 | yok 30; kararlılık ya da deadline 9; başarı 6 |
+| 3, ≥ 64 KB | 47/56 | yok 33; güvenlik, kararlılık ya da deadline 8; güvenlik ya da başarı 3; kararlılık ya da deadline 3 |
+| 3, 16 KB | 47/56 | yok 33; kararlılık ya da deadline 9; başarı 3; güvenlik, kararlılık ya da deadline 2 |
+
+Stres, taban 1, ≥ 64 KB'de çözümsüz koşullar: p ≥ %10'un hepsi (24); p = %5'te f = 98, D = 10 dışındakiler
+(7); p = %2'de f = 50, D ≥ 100 ve f = 98, D = 200 (3); p = %1'de D = 200 (2).
+
+## 5. Sınırlılıklar
+
+**Cihaz ve enerji**
+- Cihaz değerleri gerçek ölçüm değildir: imzalama cycle'ı ve stack'i pqm4'ten, akımlar STM32F407 ve CC2420
+  datasheet'lerinden alındı. `firmware/` ölçümleriyle doğrulanacak.
+- pqm4 cycle'ları 24 MHz'de, flash beklemesi olmadan ölçülmüş; 168 MHz'de gerçek süre daha uzun olabilir.
+- Falcon'un cycle değeri geçici bir FN-DSA sürümünden ve yalnızca 10 çalıştırmadan geliyor. Falcon'un
+  enerjisinin çoğu imzalama olduğu için geçiş noktaları bu değere duyarlıdır.
+- SLH-DSA için pqm4'te optimize uygulama yok; optimize sürümle sonuç iyileşebilir.
+- ACK beklerken dinleme enerjisi ana hedefte yok (ayrı hedef olarak hesaplandı).
+
+**Ağ ve protokol**
+- Ağ, netem ile emüle edildi: CSMA/CA ve çerçeve çakışması yok. Kayıplar bağımsız, patlamalı kayıp yok.
+- Zaman aşımı (2D + 50 ms) CoAP'a göre kısa. CoAP tarzı zaman aşımıyla duyarlılık analizi yapılmadı.
+- Deadline'lar varsayımdır. Yalnızca 32 byte'lık okuma, K = 10 ve 250 kbit/s incelendi.
+
+**Ölçüm ve model**
+- **Ana sonuçtaki sabit uzunluklu Falcon ağ üzerinde ayrıca ölçülmedi.** Model, değişken uzunluklu Falcon
+  ve diğer algoritmalarla doğrulandı; sabit uzunluk yalnızca parça sayısını sabitler.
+- Seçimler modelden hesaplanır; seçilen çiftlerin enerjisi ölçülmemiştir.
+- ρ 1'e çok yakınken kısa koşular ortalama beklemeyi güvenilir vermez (bölüm 2).
+- İmza uzunluğu ölçümü seed'lenemez (liboqs kendi rastgeleliğini kullanır); sonuç dosyası repodadır.
+
+**Araştırma sorularının durumu**
+
+| Soru | Durum |
+|---|---|
+| 1. Parametrelerin gecikme ve başarıya etkisi | Tamam |
+| 2. Analitik modelin doğruluğu | Tamam |
+| 3. ML seçici, modelden ve sabit seçimlerden iyi mi? | **Yapılmadı.** Eldeki seçici analitik modele dayanır; sabit seçimlerle karşılaştırma da yok |
+| 4. RAM'in etkisi | Literatür değerleriyle tamam; firmware ölçümü bekleniyor. Yalnızca imzalama tarafı incelendi: alıcının doğrulama stack'i ve birleştirme tamponu kapsam dışı |
+| 5. Downgrade saldırısına karşı koruma | Yapılmadı, sıradaki aşama |
+
+## 6. Şekiller ve üreten scriptler
+
+| Şekil | İçerik | Script |
+|---|---|---|
+| `fig1_crossover_map.pdf` | Geçiş haritası, endüstriyel | `select_report.py` |
+| `fig2a_validation_success.pdf` | Başarı: model ve ölçüm | `analyze_model.py` |
+| `fig2b_validation_latency.pdf` | Gecikme: tahmin ve ölçüm | `analyze_model.py` |
+| `fig2c_validation_queue.pdf` | Uzun koşularda kuyruk modelleri | `analyze_queue.py --grid configs/runs_long.yaml` |
+| `fig2d_validation_stability.pdf` | ρ ve kuyruk büyümesi, ilk ızgara | `analyze_queue.py` |
+| `fig3_stability.pdf` | Kararlılık haritası, endüstriyel, f = 98 | `select_report.py` |
+| `fig4_energy.pdf` | Enerji karşılaştırması | `paper_figures.py` |
+| `fig5_repeat_distribution.pdf` | ρ ≈ 1'de bekleme dağılımı | `analyze_repeats.py` |
+| `figS1_falcon_variants.pdf` | Ek: sabit ve değişken Falcon | `compare_falcon.py` |
+| `figS2_crossover_all.pdf` | Ek: geçiş haritası, bütün senaryolar | `select_report.py` |
+
+Scriptler `--lang tr` ve `--lang en` ile çalıştırıldıktan sonra `scripts/paper_figures.py` şekilleri toplar.

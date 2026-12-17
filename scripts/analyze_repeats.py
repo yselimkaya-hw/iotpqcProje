@@ -123,13 +123,13 @@ def main() -> None:
     experiment.write_csv(args.results / "repeat_outlier.csv", rows)
 
     x_label, y_label, model_label, measured_label, first_label = TEXT[args.lang]
-    fig, ax = plt.subplots(figsize=(WIDTH / 2, 2.6), layout="constrained")
+    fig, ax = plt.subplots(figsize=(WIDTH / 2, 2.9), layout="constrained")
     ax.plot(model, np.linspace(0, 1, len(model)), color=INK, lw=1, label=model_label)
     ax.plot(waits, (steps + 0.5) / len(waits), "o", color="#257de0", ms=4, mec="white", mew=0.4,
             label=measured_label)
     ax.axvline(first, color="#f47230", lw=1, ls="--", label=first_label)
     ax.set(xscale="log", xlabel=x_label, ylabel=y_label, ylim=(0, 1))
-    ax.legend(frameon=False, loc="upper left")
+    fig.legend(loc="outside upper center", frameon=False, fontsize=7)
     figures = args.results / "figures" / ("" if args.lang == "tr" else args.lang)
     save(fig, figures / "repeat_outlier.pdf")
 

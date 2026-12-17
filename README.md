@@ -252,9 +252,11 @@ doğrulanması için geçerlidir; seçici ve yeni ölçümler f = 50 ve 98 kulla
 .venv/bin/python scripts/analyze_optimism.py   # sınırdaki küçük sapmanın sebebi (~5 dakika)
 .venv/bin/python scripts/analyze_repeats.py --predict   # uç koşu: ölçümden önce öngörü
 .venv/bin/python scripts/analyze_repeats.py             # uç koşu: ölçüm ve model
-# Duyarlılık: yalnızca sabit uzunluklu Falcon; %99,5 başarı eşiği
-.venv/bin/python scripts/select_report.py --exclude Falcon-512 --results results/duyarlilik_sabit_falcon
+# Duyarlılık: değişken uzunluklu Falcon; %99,5 başarı eşiği
+.venv/bin/python scripts/select_report.py --exclude Falcon-padded-512 --results results/duyarlilik_degisken_falcon
 .venv/bin/python scripts/select_report.py --min-success 0.995 --results results/duyarlilik_esik_995
+# Makale şekilleri (yukarıdakiler tr ve en için çalıştıktan sonra)
+.venv/bin/python scripts/paper_figures.py
 ```
 
 - **Cihaz değerleri** `configs/device.yaml` içindedir, kaynaklarıyla birlikte. Hepsi geçicidir:
@@ -272,13 +274,16 @@ doğrulanması için geçerlidir; seçici ve yeni ölçümler f = 50 ve 98 kulla
 - **netem kayıplarının yeniden hesabı** (`src/netem_prng.py`): çekirdeğin rastgele sayı üretecini
   aynı seed ile çalıştırır. Ölçülen kayıpların yalnızca netem'den geldiğini ve bir sapmanın
   seed rastlantısı olup olmadığını gösterir.
-- **Falcon'un cycle değeri** sabit 666 byte'lık FN-DSA uygulamasından gelir; değişken uzunluklu
-  sürüm için de aynı değer varsayılmıştır.
+- **Falcon:** ana sonuçlarda sabit uzunluklu Falcon-padded-512 (666 byte) kullanılır, çünkü cycle
+  değeri bu uzunluğu üreten FN-DSA uygulamasından gelir. Değişken uzunluklu Falcon-512, aynı cycle
+  varsayılarak ayrı karşılaştırılır. Aday listesi `configs/scenarios.yaml` içindeki `exclude` ile seçilir.
 - **Kuyruk** (`src/model/queueing.py`): yük rho = E[S] / (B x T_s). rho >= 1 ise ortalama gecikme
   deney süresine bağlıdır; bu yapılandırmalar gecikme doğrulamasından çıkarılır.
 
 | Çıktı | İçerik |
 |---|---|
+| `results/SUMMARY.md` | **Bütün bulguların özeti, tablolar ve sınırlılıklar** |
+| `results/figures/paper/` | Makale şekilleri (tr ve en) |
 | `results/figures/crossover_map.pdf` | Ana şekil: kayıp ve E_byte/E_cycle oranına göre algoritma geçişi |
 | `results/figures/crossover_all.pdf` | Aynı harita, bütün senaryolar |
 | `results/figures/stability_*.pdf` | Kararlı ve uygulanabilir B aralıkları, senaryo başına |
