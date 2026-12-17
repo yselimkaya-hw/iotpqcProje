@@ -58,19 +58,27 @@ def load(path: Path) -> Grid:
     select: {rho: [0.7, 1.0]} ya da {success: [0.95, 0.999]} -> yalnızca bu aralıktakiler
     frame_check: true -> parça 127 byte'lık 802.15.4 çerçevesine sığmıyorsa hata ver
     raw_dir           -> ham ölçüm klasörü (varsayılan data/raw)
+    points: [[...]]   -> grid (bütün kombinasyonlar) yerine tek tek koşullar; sıra:
+                         algoritma, B, kayıp, gecikme, parça boyutu
     repeats: 10       -> her yapılandırma 10 ayrı seed ile ölçülür; ada _r0 ... _r9 eklenir
     """
     raw = yaml.safe_load(Path(path).read_text())
-    axes, dev = raw["grid"], device.load()
+    dev = device.load()
     order = ["algorithm", "batch", "loss_pct", "delay_ms", "fragment_bytes"]
-    if set(axes) != set(order):
-        raise ValueError(f"grid altında tam olarak şunlar olmalı: {', '.join(order)}")
-    if raw.get("frame_check"):
-        for size in axes["fragment_bytes"]:
-            dev.check_fragment(size)
+    if "points" in raw:
+        points = raw["points"]
+        if any(len(values) != len(order) for values in points):
+            raise ValueError(f"points satırları şu sırada olmalı: {', '.join(order)}")
+    else:
+        axes = raw["grid"]
+        if set(axes) != set(order):
+            raise ValueError(f"grid altında tam olarak şunlar olmalı: {', '.join(order)}")
+        points = itertools.product(*(axes[key] for key in order))
     configs = {}
-    for values in itertools.product(*(axes[key] for key in order)):
+    for values in points:
         point = dict(zip(order, values))
+        if raw.get("frame_check"):
+            dev.check_fragment(point["fragment_bytes"])
         emulation = (round(dev.default(point["algorithm"]).sign_ms, 3)
                      if raw.get("sign", "pc") == "sensor" else 0.0)
         repeats = raw.get("repeats", 1)

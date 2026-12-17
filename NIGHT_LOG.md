@@ -23,3 +23,25 @@ Sonuçlar: `results/SUMMARY.md` bölüm 7. Kararlar:
   test kümesine bakılmadı.
 - `scikit-learn` `.venv` içine kuruldu ve `requirements.txt`'ye eklendi (sudo gerekmedi).
 - `src/selector.py`'de küçük bir yeniden düzenleme var; ana seçimlerin 2016'sı da birebir aynı çıktı.
+
+### 3. Sabit uzunluklu Falcon'un ağ doğrulaması (hazır, ÇALIŞTIRILMADI)
+Sıra değişikliği: pqm4 kaynakları inerken bu adımı 2'den önce bitirdim.
+
+```bash
+cd ~/local/projects/iotpqcProje
+sudo systemd-inhibit --what=sleep:idle:handle-lid-switch .venv/bin/python scripts/run_grid.py \
+    --grid configs/runs_falcon_padded.yaml --workers 8
+.venv/bin/python scripts/analyze_falcon_padded.py
+```
+
+**Tahmini süre: yaklaşık 10 dakika** (8 koşul paralel; en uzunu 10,1 dakika). 500'er mesaj, toplam 4000.
+
+Kararlar:
+- **8 koşul**, seçicinin taban 1 ve 64 KB'de Falcon'u aynı B ile seçtiği durumlardan: B = 10, 5, 2; f = 50 ve 98;
+  kayıp %1, 2, 5, 10; D = 10-200 ms. Bir test her koşulun gerçekten seçildiğini kontrol ediyor.
+- B = 10, p = %5, f = 98 iki gecikmeyle var: sabit uzunluğun 10 yerine 11 parça ettiği tek bölge burası.
+- Mesajlar arka arkaya gönderildiği için kuyruk ölçülmez; başarı, deneme sayısı ve servis süresi ölçülür.
+- Izgara dosyalarına `points` (tek tek koşul listesi) desteği eklendi. Eski kampanyalar hâlâ "0 bekliyor".
+- **Koşudan önceki öngörü** (netem'in aynı seed'lerdeki kayıplarıyla): teslim 500, 500, 500, 498, 499, 499, 498,
+  495. Son koşulda deneme sayısı modelden biraz yüksek çıkmalı (2,72'ye karşı 2,56); seed'den geliyor.
+  Tekrar görmek için: `scripts/analyze_falcon_padded.py --predict`.

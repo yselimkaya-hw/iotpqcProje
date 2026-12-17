@@ -223,6 +223,7 @@ uydurulan bir parametre yoktur.
 | `configs/runs_boundary.yaml` | Başarısı %95-99,9 olanlarda 2000 mesajlık başarı ölçümü | 1,4 saat |
 | `configs/runs_long.yaml` | T_s = 100 ms, yük 0,7-1,0 arası, 1000 mesaj | 2,6 saat |
 | `configs/runs_validate_1s.yaml` | T_s = 1 s'de kuyruk hesabının doğrulanması | 0,4 saat |
+| `configs/runs_falcon_padded.yaml` | Sabit uzunluklu Falcon'un 8 koşulda doğrulanması (`analyze_falcon_padded.py`) | 10 dakika |
 | `configs/runs_repeat_outlier.yaml` | 1 s doğrulamasındaki uç koşunun 10 seed ile tekrarı | 6 dakika (`--workers 10`) |
 
 ```bash

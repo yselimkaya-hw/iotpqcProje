@@ -1,0 +1,26 @@
+# Sabit uzunluklu Falcon'un (666 byte) ağda doğrulanması. Önceki kampanyalar değişken uzunluklu
+# Falcon-512 ile yapılmıştı. Koşullar, seçicinin taban 1 ve 64 KB'de bu Falcon'u seçtiği durumlardan
+# alındı (results/selection.csv); üç B değerini, iki parça boyutunu ve dört gecikmeyi kapsar.
+# Mesajlar arka arkaya gönderilir: kuyruk değil; başarı, deneme sayısı ve servis süresi ölçülür.
+seed: 4001
+messages: 500
+raw_dir: data/raw_falcon_padded
+frame_check: true
+sign: pc
+points:   # algoritma, B, kayıp %, gecikme ms, parça byte
+  - [Falcon-padded-512, 10, 1, 100, 50]
+  - [Falcon-padded-512, 10, 2, 50, 98]
+  - [Falcon-padded-512, 5, 2, 200, 50]
+  - [Falcon-padded-512, 5, 5, 50, 50]
+  - [Falcon-padded-512, 10, 5, 10, 98]     # değişken uzunlukta 10, sabit uzunlukta 11 parça
+  - [Falcon-padded-512, 10, 5, 200, 98]
+  - [Falcon-padded-512, 2, 10, 50, 98]
+  - [Falcon-padded-512, 2, 10, 200, 98]
+fixed:
+  reading_bytes: 32
+  max_attempts: 10
+  rate_kbit: 250
+  port: 5005
+  reading_interval_ms: 0
+timeout_margin_ms: 50
+deadline_ms: 10000         # bu koşuda kullanılmaz (okuma aralığı 0)
