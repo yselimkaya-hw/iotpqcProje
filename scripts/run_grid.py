@@ -5,8 +5,11 @@ Kullanım:
     .venv/bin/python scripts/run_grid.py --dry-run     # sayı ve süre tahmini, hiçbir şey çalıştırmaz
     sudo .venv/bin/python scripts/run_grid.py          # çalıştır ya da devam et
 
+Birden fazla ızgara sırayla çalıştırılabilir:
+    sudo .venv/bin/python scripts/run_grid.py --grid configs/runs_service_f98.yaml configs/runs_long.yaml
+
 net_up.sh gerekmez: her işçi kendi namespace çiftini (sensor-w0/gateway-w0, ...) kurar ve kaldırır.
-Her yapılandırma data/raw/<ad>/ klasörüne yazılır.
+Her yapılandırma, ızgara dosyasındaki raw_dir altında (varsayılan data/raw) kendi klasörüne yazılır.
 """
 
 import argparse
@@ -131,41 +134,51 @@ def run_all(g: grid.Grid, names: list[str], raw_dir: Path, workers: int) -> int:
     return failures
 
 
+def run_grid(grid_path: Path, args) -> int:
+    """Tek bir ızgara dosyasını çalıştırır; çıkış kodunu döndürür."""
+    g = grid.load(grid_path)
+    raw_dir = (args.raw or g.raw_dir).resolve()
+    names = pending_configs(g, raw_dir)
+    print(f"\n=== {grid_path.name}: {len(g.configs)} yapılandırma, "
+          f"{len(g.configs) - len(names)} tamamlanmış, {len(names)} bekliyor")
+    names = names[:args.limit]
+    estimates = [grid.estimate_seconds(g.configs[name]) for name in names]
+    # Paralelde süre, en uzun tek yapılandırmanın altına inemez.
+    hours = max(sum(estimates) / args.workers, max(estimates, default=0)) / 3600
+    print(f"Çalıştırılacak: {len(names)}, tahmini süre {hours:.1f} saat ({args.workers} paralel), "
+          f"tek tek {sum(estimates) / 3600:.1f} saat", flush=True)
+    if args.dry_run:
+        return 0
+
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    experiment.give_to_user(raw_dir)
+    failures = run_all(g, names, raw_dir, args.workers) if names else 0
+    write_summary(g, raw_dir, args.out or ROOT / "results" / f"{grid_path.stem}_summary.csv",
+                  g.deadline_ms)
+    if failures:
+        print(f"{failures} yapılandırma hata verdi; aynı komut onları yeniden dener.")
+    return 1 if failures else 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Ölçüm ızgarasını paralel çalıştırır")
-    parser.add_argument("--grid", type=Path, default=ROOT / "configs" / "grid.yaml")
-    parser.add_argument("--raw", type=Path, default=ROOT / "data" / "raw")
-    parser.add_argument("--out", type=Path, default=ROOT / "results" / "grid_summary.csv")
+    parser.add_argument("--grid", type=Path, nargs="+", default=[ROOT / "configs" / "grid.yaml"])
+    parser.add_argument("--raw", type=Path, help="varsayılan: ızgara dosyasındaki raw_dir")
+    parser.add_argument("--out", type=Path, help="varsayılan: results/<ızgara adı>_summary.csv")
     parser.add_argument("--workers", type=int, default=8, help="aynı anda çalışan yapılandırma")
     parser.add_argument("--limit", type=int, help="yalnızca ilk N bekleyen yapılandırma (deneme için)")
     parser.add_argument("--dry-run", action="store_true", help="yalnızca sayı ve süre tahmini")
     args = parser.parse_args()
     if args.workers < 1 or (args.limit is not None and args.limit < 1):
         parser.error("--workers ve --limit en az 1 olmalı")
-
-    g = grid.load(args.grid)
-    raw_dir = args.raw.resolve()
-    try:
-        names = pending_configs(g, raw_dir)
-    except ValueError as error:
-        sys.exit(f"HATA: {error}")
-    print(f"Izgara: {len(g.configs)} yapılandırma, {len(g.configs) - len(names)} tamamlanmış, "
-          f"{len(names)} bekliyor")
-    names = names[:args.limit]
-    estimates = [grid.estimate_seconds(g.configs[name]) for name in names]
-    # Paralelde süre, en uzun tek yapılandırmanın altına inemez.
-    hours = max(sum(estimates) / args.workers, max(estimates, default=0)) / 3600
-    print(f"Çalıştırılacak: {len(names)}, tahmini süre {hours:.1f} saat ({args.workers} paralel), "
-          f"tek tek {sum(estimates) / 3600:.1f} saat")
-    if args.dry_run:
-        return 0
-    if os.geteuid() != 0:
+    if len(args.grid) > 1 and (args.raw or args.out):
+        parser.error("--raw ve --out yalnızca tek ızgarayla kullanılabilir")
+    if not args.dry_run and os.geteuid() != 0:
         sys.exit("HATA: root yetkisi gerekli: sudo .venv/bin/python scripts/run_grid.py")
 
-    raw_dir.mkdir(parents=True, exist_ok=True)
-    experiment.give_to_user(raw_dir)
-    failures = 0
-    if names:
+    try:
+        if args.dry_run:
+            return max(run_grid(path, args) for path in args.grid)
         # Terminal kapanır ya da süreç sonlandırılırsa da Ctrl-C gibi temiz kapan.
         for sig in (signal.SIGTERM, signal.SIGHUP):
             signal.signal(sig, signal.default_int_handler)
@@ -174,15 +187,17 @@ def main() -> int:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 sys.exit("HATA: başka bir run_grid.py zaten çalışıyor.")
-            try:
-                failures = run_all(g, names, raw_dir, args.workers)
-            except KeyboardInterrupt:
-                print("\nDurduruldu. Devam etmek için aynı komutu tekrar çalıştırın.")
-                return 130
-    write_summary(g, raw_dir, args.out, g.deadline_ms)
-    if failures:
-        print(f"{failures} yapılandırma hata verdi; aynı komut onları yeniden dener.")
-    return 1 if failures else 0
+            codes = []
+            for path in args.grid:
+                # Temizlik sırasında yok sayılan Ctrl-C'yi sonraki ızgara için geri aç.
+                signal.signal(signal.SIGINT, signal.default_int_handler)
+                codes.append(run_grid(path, args))
+            return max(codes)
+    except ValueError as error:
+        sys.exit(f"HATA: {error}")
+    except KeyboardInterrupt:
+        print("\nDurduruldu. Devam etmek için aynı komutu tekrar çalıştırın.")
+        return 130
 
 
 if __name__ == "__main__":

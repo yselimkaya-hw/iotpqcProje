@@ -27,6 +27,8 @@ class Config:
     delay_ms: float
     loss_pct: float
     rate_kbit: int
+    # [sensor] 0'dan büyükse gönderen, imzalama bu kadar sürmüş gibi bekler (Cortex-M4 süresi)
+    sign_emulation_ms: float = 0.0
 
     def __post_init__(self):
         def check(ok: bool, text: str) -> None:
@@ -37,7 +39,9 @@ class Config:
         check(1 <= self.batch <= 65535, "batch 1-65535 olmalı")
         check(1 <= self.reading_bytes <= 65535, "reading_bytes 1-65535 olmalı")
         check(self.messages >= 1, "messages en az 1 olmalı")
+        # reading_interval_ms = 0: okuma beklemeden arka arkaya gönderim (başarı ölçümü için)
         check(self.reading_interval_ms >= 0, "reading_interval_ms negatif olamaz")
+        check(self.sign_emulation_ms >= 0, "sign_emulation_ms negatif olamaz")
         check(1 <= self.fragment_bytes <= 1400, "fragment_bytes 1-1400 olmalı")
         check(1 <= self.max_attempts <= 255, "max_attempts 1-255 olmalı")
         check(self.delay_ms >= 0 and 0 <= self.loss_pct <= 100 and self.rate_kbit >= 0,
@@ -57,7 +61,8 @@ class Config:
 
 def load(path: Path) -> Config:
     raw = tomllib.loads(Path(path).read_text())
-    return Config(seed=raw["seed"], **raw["message"], **raw["transport"], **raw["network"])
+    return Config(seed=raw["seed"], **raw["message"], **raw["transport"], **raw["network"],
+                  **raw.get("sensor", {}))
 
 
 def dump(cfg: Config) -> str:
@@ -66,6 +71,7 @@ def dump(cfg: Config) -> str:
         "message": ["algorithm", "batch", "reading_bytes", "messages", "reading_interval_ms"],
         "transport": ["fragment_bytes", "timeout_ms", "max_attempts", "port"],
         "network": ["delay_ms", "loss_pct", "rate_kbit"],
+        "sensor": ["sign_emulation_ms"],
     }
     lines = [f"seed = {cfg.seed}"]
     for name, fields in sections.items():

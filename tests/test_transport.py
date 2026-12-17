@@ -107,3 +107,16 @@ def test_config_rejects_bad_values_and_scales_wait():
         replace(CFG, delay_ms=100)     # timeout 150 ms <= 2 * 100 ms
     assert CFG.wait_ms(10) == 150      # hız sınırsız
     assert replace(CFG, rate_kbit=250).wait_ms(10) == pytest.approx(150 + 10 * 155 * 8 / 250)
+
+
+def test_signing_emulation_delays_sending_but_keeps_raw_time():
+    messages, _, _ = transfer(replace(CFG, messages=1, sign_emulation_ms=80))
+    m = messages[0]
+    sign_start = m["first_reading_ns"] + 7 * 1_000_000 + m["queue_wait_ms"] * 1e6
+    first_send = int(m["send_times_ns"].split(";")[0])
+    assert (first_send - sign_start) / 1e6 == pytest.approx(80, abs=10) and m["sign_ms"] < 40
+
+
+def test_back_to_back_sending():
+    messages, _, _ = transfer(replace(CFG, reading_interval_ms=0))
+    assert all(m["success"] for m in messages)

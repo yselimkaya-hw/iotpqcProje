@@ -177,6 +177,7 @@ sudo .venv/bin/python scripts/run_grid.py           # başlat ya da kaldığı y
 | `bytes_per_reading` | Gönderilen UDP verisi / üretilen okuma |
 | `bytes_per_delivered_reading` | Gönderilen UDP verisi / teslim edilen okuma |
 | `deadline_miss_rate` | Deadline'ı aşan **veya hiç teslim edilmeyen** okumaların oranı |
+| `deadline_miss_no_queue_rate` | Aynı oran, önceki mesajı bekleme süresi çıkarılarak |
 | `late_rate` | Yalnızca teslim edilip deadline'ı aşanların oranı |
 | `utilization`, `overloaded` | Ortalama gönderim süresi / batch'in dolma süresi; 1'den büyükse ağ yetişemiyor |
 | `model_success`, `model_attempts` | Analitik modelin öngörüsü |
@@ -186,6 +187,83 @@ sayısına bağlıdır. Yapılandırmaları karşılaştırırken `latency_no_qu
 
 Deadline varsayılan olarak 2000 ms'dir ve yalnızca özette kullanılır; başka bir değer için
 `scripts/summarize.py --deadline-ms 5000` yeterlidir, ölçümü tekrarlamak gerekmez.
+
+## 7. Analitik model ve ölçümle karşılaştırma (sudo gerekmez)
+
+```bash
+.venv/bin/python scripts/analyze_model.py             # Türkçe grafikler: results/figures/
+.venv/bin/python scripts/analyze_model.py --lang en   # İngilizce: results/figures/en/
+```
+
+Izgaranın tamamının ölçülmüş olmasını gerektirir. Formüller ve türetimleri
+`src/model/analytic.py` içinde açıklanır. Model, önceki mesajın bitmesini bekleme (kuyruk)
+süresini **içermez**. Bu yüzden grafikler kuyruk hariç ölçümle karşılaştırır; kuyruğun etkisi
+`latency_scatter.pdf` içinde görülür.
+
+| Dosya | İçerik |
+|---|---|
+| `success_rate.pdf` | Başarı oranı (dört gecikme birleştirilmiş, nokta başına 120 mesaj, %95 güven aralığı) |
+| `latency_f50.pdf`, `latency_f100.pdf` | Teslim edilen okumaların ortalama gecikmesi, logaritmik eksen |
+| `deadline_f50.pdf`, `deadline_f100.pdf` | Deadline ihlal oranı (teslim edilmeyenler dahil) |
+| `latency_scatter.pdf` | Tahmin ve ölçüm, kuyruk hariç ve dahil (en az 10 teslim) |
+| `../model_vs_measured.csv` | Yapılandırma başına bütün ölçüm ve tahminler |
+
+İmza boyutu, imzalama ve doğrulama süresi modele ölçülen ortalamalar olarak verilir; gecikmeye
+uydurulan bir parametre yoktur.
+
+## 8. Kuyruk, cihaz modeli ve seçici
+
+### Ölçüm kampanyaları (sudo gerekir)
+
+| Dosya | Amaç | Tahmini süre |
+|---|---|---|
+| `configs/runs_service_f98.yaml` | f = 98 için servis süresi örnekleri | 1,5 saat |
+| `configs/runs_boundary.yaml` | Başarısı %95-99,9 olanlarda 2000 mesajlık başarı ölçümü | 1,4 saat |
+| `configs/runs_long.yaml` | T_s = 100 ms, yük 0,7-1,0 arası, 1000 mesaj | 2,6 saat |
+| `configs/runs_validate_1s.yaml` | T_s = 1 s'de kuyruk hesabının doğrulanması | 0,4 saat |
+
+```bash
+sudo systemd-inhibit --what=sleep:idle:handle-lid-switch .venv/bin/python scripts/run_grid.py \
+    --grid configs/runs_service_f98.yaml configs/runs_boundary.yaml \
+           configs/runs_long.yaml configs/runs_validate_1s.yaml
+```
+
+Yarıda kesilirse aynı komut kaldığı yerden devam eder. Ham veriler `data/raw_*/` altına yazılır.
+
+**f neden 98?** 802.15.4 çerçevesi en fazla 127 byte'tır: 11 (MAC) + 5 (6LoWPAN parça başlığı) +
+13 (bizim başlığımız) + 98. f = 100 bu sınırı 2 byte aşar. İlk ızgara (f = 100) modelin
+doğrulanması için geçerlidir; seçici ve yeni ölçümler f = 50 ve 98 kullanır.
+
+### Analiz (sudo gerekmez)
+
+```bash
+.venv/bin/python scripts/select_report.py      # seçimler, çözümsüz koşullar, haritalar
+.venv/bin/python scripts/analyze_queue.py      # kararlılık ve kuyruk, ilk ızgarayla
+# Kampanyalar bitince:
+.venv/bin/python scripts/analyze_boundary.py
+.venv/bin/python scripts/analyze_queue.py --grid configs/runs_long.yaml
+.venv/bin/python scripts/analyze_queue.py --grid configs/runs_validate_1s.yaml \
+    --samples configs/runs_service_f98.yaml
+```
+
+- **Cihaz değerleri** `configs/device.yaml` içindedir, kaynaklarıyla birlikte. Hepsi geçicidir:
+  imzalama cycle'ı ve stack'i pqm4'ten, akımlar datasheet'lerden gelir. `firmware/` ölçümleriyle
+  değiştirilecektir. Ham bilgisayar ölçümleri (`sign_ms` sütunu) değiştirilmez.
+- **Senaryolar** `configs/scenarios.yaml` içindedir. Deadline'lar varsayımdır.
+- **Seçici** (`src/selector.py`) sırayla güvenlik tabanı, RAM, kararlılık, başarı ve deadline
+  kısıtlarını uygular; kalanlar içinde okuma başına enerjisi en az olanı seçer.
+- **Enerji** = (radyo byte'ı x E_byte + imzalama cycle'ı x E_cycle) / B. ACK beklerken alıcıyı açık
+  tutma enerjisi ana hedefte yoktur; `enerji+dinleme` hedefi olarak ayrıca raporlanır.
+- **Kuyruk** (`src/model/queueing.py`): yük rho = E[S] / (B x T_s). rho >= 1 ise ortalama gecikme
+  deney süresine bağlıdır; bu yapılandırmalar gecikme doğrulamasından çıkarılır.
+
+| Çıktı | İçerik |
+|---|---|
+| `results/figures/crossover_map.pdf` | Ana şekil: kayıp ve E_byte/E_cycle oranına göre algoritma geçişi |
+| `results/figures/crossover_all.pdf` | Aynı harita, bütün senaryolar |
+| `results/figures/stability_*.pdf` | Kararlı ve uygulanabilir B aralıkları, senaryo başına |
+| `results/figures/queue_grid.pdf` | Kuyruk büyümesi ve bekleme tahminleri |
+| `results/selection.csv`, `results/no_option.csv` | Bütün seçimler; uygun seçenek olmayan koşullar ve sebepleri |
 
 ## Testler (sudo gerekmez)
 

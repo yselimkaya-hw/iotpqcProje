@@ -1,0 +1,21 @@
+# Uygulama senaryoları ve seçici kısıtları.
+# assumption: true -> deadline bir ölçüm ya da standart değeri değil, bizim varsayımımızdır.
+# T_s dayanağı: RFC 5673 bölüm 3.1, endüstriyel kullanımın %90'ı saniyede 1 - saatte 1 paket.
+scenarios:
+  stres:      {interval_ms: 100,   deadline_ms: 2000,   assumption: true}
+  endustriyel: {interval_ms: 1000,  deadline_ms: 10000,  assumption: true}
+  yavas:      {interval_ms: 10000, deadline_ms: 60000,  assumption: true}
+  cevre:      {interval_ms: 60000, deadline_ms: 600000, assumption: true}
+
+min_on_time: 0.99              # okumaların en az bu oranı deadline içinde teslim edilmeli
+nist_floors: [1, 2, 3]         # güvenlik tabanları (her biri ayrı raporlanır)
+ram_budgets_kb: [16, 64, 128]  # sensörde imzalama için ayrılabilecek RAM
+
+# Seçicinin gezdiği ağ koşulları ve batch boyutları
+conditions:
+  loss_pct: [0, 1, 2, 5, 10, 15, 20]
+  delay_ms: [10, 50, 100, 200]
+  fragment_bytes: [50, 98]     # 98: 127 byte'lık çerçeveye sığan en büyük değer
+batches: [1, 2, 5, 10, 20]
+
+link: {reading_bytes: 32, max_attempts: 10, rate_kbit: 250, timeout_margin_ms: 50}

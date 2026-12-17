@@ -1,0 +1,69 @@
+# Sensör cihazının (Cortex-M4) parametreleri.
+# provisional: true -> literatür/datasheet değeri; firmware/ ölçümleriyle değiştirilecek.
+provisional: true
+
+cpu:
+  clock_hz: 168000000        # STM32F407'nin en yüksek saat frekansı
+  voltage_v: 3.3
+  run_current_ma: 40         # çevre birimleri kapalı, flash + ART, 25 C, tipik
+  source: "ST DS8626 Rev 12 (STM32F405/407 datasheet), Tablo 20, 168 MHz"
+
+radio:
+  bitrate_kbit: 250
+  voltage_v: 3.3
+  tx_current_ma: 17.4        # 0 dBm
+  rx_current_ma: 18.8
+  source: "TI CC2420 datasheet (SWRS041), elektriksel özellikler"
+  # Çerçeve yükleri (byte)
+  phy_bytes: 6               # preamble 4 + SFD 1 + uzunluk 1; 127 byte sınırına dahil DEĞİL
+  mac_bytes: 11              # kısa adresli MAC başlığı 9 + FCS 2
+  sixlowpan_first_bytes: 4   # RFC 4944 FRAG1
+  sixlowpan_next_bytes: 5    # RFC 4944 FRAGN
+  max_frame_bytes: 127       # IEEE 802.15.4 aMaxPHYPacketSize
+
+# nist_category: PQC güvenlik kategorisi; 0 = kuantuma dayanıklı değil (yalnızca referans).
+# default: true  -> cihaz modelinde ve uzun koşularda kullanılan uygulama.
+# sign_cycles ortalamadır. sign_stack_bytes; anahtar, mesaj ve imza tamponlarını İÇERMEZ.
+# gateway_verify_ms ve pc_sign_ms bu projede bilgisayarda ölçüldü (data/raw ortalamaları).
+pqm4_source: &pqm4 "pqm4 benchmarks.md, commit 1e8dc49 (cycle'lar 24 MHz'de, flash beklemesi olmadan)"
+signatures:
+  Falcon-512:
+    nist_category: 1
+    signature_bytes: 655     # liboqs ortalaması (değişken uzunluk)
+    gateway_verify_ms: 0.32
+    pc_sign_ms: 0.93
+    implementations:
+      m4f: {sign_cycles: 22469685, sign_stack_bytes: 41952, default: true, source: *pqm4,
+            note: "fndsa_provisional-512: geçici FN-DSA sürümü, yalnızca 10 çalıştırma"}
+  ML-DSA-44:
+    nist_category: 2
+    signature_bytes: 2420
+    gateway_verify_ms: 0.25
+    pc_sign_ms: 0.51
+    implementations:
+      m4f: {sign_cycles: 3943121, sign_stack_bytes: 44816, default: true, source: *pqm4}
+      m4fstack: {sign_cycles: 8927957, sign_stack_bytes: 5020, source: *pqm4}
+  ML-DSA-65:
+    nist_category: 3
+    signature_bytes: 3309
+    gateway_verify_ms: 0.31
+    pc_sign_ms: 0.65
+    implementations:
+      m4f: {sign_cycles: 6193171, sign_stack_bytes: 68872, default: true, source: *pqm4}
+      m4fstack: {sign_cycles: 17242683, sign_stack_bytes: 6556, source: *pqm4}
+  SLH-DSA-SHA2-128s:
+    nist_category: 1
+    signature_bytes: 7856
+    gateway_verify_ms: 1.89
+    pc_sign_ms: 514.55
+    implementations:
+      clean: {sign_cycles: 7657558168, sign_stack_bytes: 2556, default: true, source: *pqm4,
+              note: "sphincs-sha2-128s-simple; pqm4'te optimize sürümü yok"}
+  Ed25519:
+    nist_category: 0
+    signature_bytes: 64
+    gateway_verify_ms: 0.48
+    pc_sign_ms: 0.34
+    implementations:
+      fujii-aranha: {sign_cycles: 496039, sign_stack_bytes: null, default: true,
+                     source: "Fujii ve Aranha, Curve25519 for the Cortex-M4 and beyond, 2017"}

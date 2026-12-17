@@ -1,0 +1,22 @@
+# f = 98 için servis süresi örnekleri. f = 100, 127 byte'lık 802.15.4 çerçevesine sığmadığı için
+# (129 byte) seçici ve kuyruk hesapları f = 98 ile yapılır; f = 50 örnekleri data/raw'dan gelir.
+# Okumalar beklenmeden arka arkaya gönderilir: servis süresi okuma aralığına bağlı değildir.
+seed: 98
+messages: 30
+raw_dir: data/raw_service_f98
+frame_check: true
+sign: pc                   # sensör süresi analizde eklenir: S - PC imzası + M4 imzası
+grid:
+  algorithm: [Falcon-512, ML-DSA-44, ML-DSA-65, SLH-DSA-SHA2-128s, Ed25519]
+  batch: [1, 2, 5, 10, 20]
+  loss_pct: [0, 1, 2, 5, 10, 15, 20]
+  delay_ms: [10, 50, 100, 200]
+  fragment_bytes: [98]
+fixed:
+  reading_bytes: 32
+  max_attempts: 10
+  rate_kbit: 250
+  port: 5005
+  reading_interval_ms: 0
+timeout_margin_ms: 50
+deadline_ms: 2000          # bu koşuda anlamsız (okuma aralığı 0)

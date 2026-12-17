@@ -7,14 +7,12 @@ from pathlib import Path
 
 import yaml
 
-from src import model
+from src import device
 from src.config import Config
-from src.protocol import ACK_BYTES
+from src.model import queueing
+from src.model.analytic import Costs
 
-# Yalnızca süre tahmini için: tipik imza boyutu (byte) ve bu bilgisayarda imzalama süresi (ms).
-_SIGNATURE_BYTES = {"Falcon-512": 655, "ML-DSA-44": 2420, "ML-DSA-65": 3309,
-                    "SLH-DSA-SHA2-128s": 7856, "Ed25519": 64}
-_SIGN_MS = {"SLH-DSA-SHA2-128s": 490}
+ROOT = Path(__file__).resolve().parent.parent
 STARTUP_S = 2.0   # süreçleri başlatma, ağ ayarı vb.
 
 
@@ -23,6 +21,7 @@ class Grid:
     configs: dict[str, Config]   # ad -> yapılandırma
     deadline_ms: float
     seed: int
+    raw_dir: Path = ROOT / "data" / "raw"
 
 
 def config_name(algorithm, batch, loss_pct, delay_ms, fragment_bytes) -> str:
@@ -34,34 +33,55 @@ def derive_seed(seed: int, name: str) -> int:
     return int(hashlib.sha256(f"{seed}:{name}".encode()).hexdigest()[:8], 16)
 
 
+def costs(cfg: Config) -> Costs:
+    """Yapılandırmanın model girdileri: emülasyon varsa sensörün, yoksa bilgisayarın imza süresi."""
+    impl = device.load().default(cfg.algorithm)
+    return Costs(impl.signature_bytes, max(impl.pc_sign_ms, cfg.sign_emulation_ms),
+                 impl.gateway_verify_ms)
+
+
+def _selected(cfg: Config, select: dict) -> bool:
+    """select altındaki [alt, üst] aralıkları; değerler analitik modelden hesaplanır."""
+    service = queueing.service(cfg, costs(cfg))
+    values = {"success": service.success_rate}
+    if cfg.reading_interval_ms:
+        values["rho"] = queueing.utilization(service.mean, cfg.batch, cfg.reading_interval_ms)
+    return all(low <= values[key] < high for key, (low, high) in select.items())
+
+
 def load(path: Path) -> Grid:
+    """Izgara dosyasını okur. İsteğe bağlı anahtarlar:
+
+    sign: sensor      -> gönderen, Cortex-M4 imzalama süresi kadar bekler (varsayılan: pc)
+    select: {rho: [0.7, 1.0]} ya da {success: [0.95, 0.999]} -> yalnızca bu aralıktakiler
+    frame_check: true -> parça 127 byte'lık 802.15.4 çerçevesine sığmıyorsa hata ver
+    raw_dir           -> ham ölçüm klasörü (varsayılan data/raw)
+    """
     raw = yaml.safe_load(Path(path).read_text())
-    axes = raw["grid"]
+    axes, dev = raw["grid"], device.load()
     order = ["algorithm", "batch", "loss_pct", "delay_ms", "fragment_bytes"]
     if set(axes) != set(order):
         raise ValueError(f"grid altında tam olarak şunlar olmalı: {', '.join(order)}")
+    if raw.get("frame_check"):
+        for size in axes["fragment_bytes"]:
+            dev.check_fragment(size)
     configs = {}
     for values in itertools.product(*(axes[key] for key in order)):
         point = dict(zip(order, values))
         name = config_name(**point)
-        configs[name] = Config(
-            seed=derive_seed(raw["seed"], name), messages=raw["messages"],
-            timeout_ms=2 * point["delay_ms"] + raw["timeout_margin_ms"],
-            **point, **raw["fixed"])
-    return Grid(configs, raw["deadline_ms"], raw["seed"])
+        emulation = (round(dev.default(point["algorithm"]).sign_ms, 3)
+                     if raw.get("sign", "pc") == "sensor" else 0.0)
+        cfg = Config(seed=derive_seed(raw["seed"], name), messages=raw["messages"],
+                     timeout_ms=2 * point["delay_ms"] + raw["timeout_margin_ms"],
+                     sign_emulation_ms=emulation, **point, **raw["fixed"])
+        if _selected(cfg, raw.get("select", {})):
+            configs[name] = cfg
+    return Grid(configs, raw["deadline_ms"], raw["seed"], ROOT / raw.get("raw_dir", "data/raw"))
 
 
 def estimate_seconds(cfg: Config) -> float:
     """Yapılandırmanın yaklaşık süresi (analitik model)."""
-    n = model.fragments(cfg.batch, cfg.reading_bytes, _SIGNATURE_BYTES[cfg.algorithm],
-                        cfg.fragment_bytes)
-    q = model.attempt_success(n, cfg.loss_pct / 100)
-    success = model.delivery_success(q, cfg.max_attempts)
-    failed_attempts = model.expected_attempts(q, cfg.max_attempts) - success
-    ack_ms = (ACK_BYTES + 42) * 8 / cfg.rate_kbit if cfg.rate_kbit else 0
-    delivered_ms = cfg.wait_ms(n) - cfg.timeout_ms + 2 * cfg.delay_ms + ack_ms
-    service_ms = (_SIGN_MS.get(cfg.algorithm, 1) + failed_attempts * cfg.wait_ms(n)
-                  + success * delivered_ms)
+    service_ms = queueing.service(cfg, costs(cfg)).mean
     # Ağ yetişiyorsa süreyi okuma üretimi, yetişmiyorsa gönderim belirler.
     per_message_ms = max(service_ms, cfg.batch * cfg.reading_interval_ms)
     return cfg.messages * per_message_ms / 1000 + STARTUP_S

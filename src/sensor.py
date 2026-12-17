@@ -74,6 +74,10 @@ def run(cfg: Config, secret_key: bytes, sock, dest) -> tuple[list[dict], list[di
             protocol.signed_data(cfg.algorithm, msg_id, cfg.batch, cfg.reading_bytes, readings),
             secret_key)
         sign_end = time.monotonic_ns()
+        # İstenirse sensörün (Cortex-M4) imzalama süresine tamamla; kuyruk gerçekçi oluşsun.
+        # sign_ms sütunu her zaman bu bilgisayarda ölçülen ham süredir.
+        emulated_end = sign_start + int(cfg.sign_emulation_ms * 1e6)
+        time.sleep(max(0, emulated_end - time.monotonic_ns()) / 1e9)
 
         result = send_message(cfg, sock, dest, msg_id, readings + signature)
         ack = result["ack_ns"]

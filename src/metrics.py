@@ -67,6 +67,9 @@ def summarize(cfg: Config, messages: list[dict], readings: list[dict], deadline_
         "bytes_per_delivered_reading": round(sent / len(latencies), 1) if latencies else "",
         "deadline_ms": deadline_ms,
         "deadline_miss_rate": round((late + undelivered) / len(readings), 4),
+        # Kuyruk hariç kaçırma: analitik modelle karşılaştırmak için
+        "deadline_miss_no_queue_rate": round(
+            (sum(x > deadline_ms for x in no_queue) + undelivered) / len(readings), 4),
         "late_rate": round(late / len(readings), 4),
         "utilization": round(utilization, 3) if utilization is not None else "",
         "overloaded": utilization > 1 if utilization is not None else "",

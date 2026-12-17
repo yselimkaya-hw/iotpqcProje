@@ -1,0 +1,21 @@
+# T_s = 1 s'de birkaç gerçek koşu: ölçülen servis örnekleri + Lindley ile hesaplanan kuyruğu doğrular.
+seed: 1001
+messages: 300
+raw_dir: data/raw_validate_1s
+frame_check: true
+sign: sensor
+select: {rho: [0.5, 1.0]}
+grid:
+  algorithm: [Falcon-512, ML-DSA-44, ML-DSA-65]
+  batch: [1, 2]
+  loss_pct: [2, 5, 10, 15, 20]
+  delay_ms: [10, 50, 100, 200]
+  fragment_bytes: [98]
+fixed:
+  reading_bytes: 32
+  max_attempts: 10
+  rate_kbit: 250
+  port: 5005
+  reading_interval_ms: 1000
+timeout_margin_ms: 50
+deadline_ms: 10000         # varsayım (configs/scenarios.yaml, endustriyel)

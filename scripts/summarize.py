@@ -65,12 +65,12 @@ def write_summary(g: grid.Grid, raw_dir: Path, out: Path, deadline_ms: float) ->
 def main() -> None:
     parser = argparse.ArgumentParser(description="Yapılandırma başına özet tablo üretir")
     parser.add_argument("--grid", type=Path, default=ROOT / "configs" / "grid.yaml")
-    parser.add_argument("--raw", type=Path, default=ROOT / "data" / "raw")
-    parser.add_argument("--out", type=Path, default=ROOT / "results" / "grid_summary.csv")
+    parser.add_argument("--raw", type=Path, help="varsayılan: ızgara dosyasındaki raw_dir")
+    parser.add_argument("--out", type=Path, help="varsayılan: results/<ızgara adı>_summary.csv")
     parser.add_argument("--deadline-ms", type=float, help="varsayılan: ızgara dosyasındaki değer")
     args = parser.parse_args()
     g = grid.load(args.grid)
-    write_summary(g, args.raw, args.out,
+    write_summary(g, args.raw or g.raw_dir, args.out or ROOT / "results" / f"{args.grid.stem}_summary.csv",
                   g.deadline_ms if args.deadline_ms is None else args.deadline_ms)
 
 

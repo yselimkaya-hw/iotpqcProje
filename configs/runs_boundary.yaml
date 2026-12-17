@@ -1,0 +1,23 @@
+# Uygulanabilirlik sınırına yakın yapılandırmalarda (model başarısı %95-99,9) başarı oranı ölçümü.
+# Mesaj başına başarı okuma aralığına ve gecikmeye bağlı değildir; bu yüzden mesajlar arka arkaya
+# ve yalnızca en kısa gecikmeyle gönderilir. Kazanılan süre mesaj sayısına harcanır.
+seed: 99
+messages: 2000
+raw_dir: data/raw_boundary
+frame_check: true
+sign: pc
+select: {success: [0.95, 0.999]}
+grid:
+  algorithm: [Falcon-512, ML-DSA-44, ML-DSA-65, SLH-DSA-SHA2-128s, Ed25519]
+  batch: [1, 2, 5, 10, 20]
+  loss_pct: [1, 2, 5, 10, 15, 20]
+  delay_ms: [10]
+  fragment_bytes: [50, 98]
+fixed:
+  reading_bytes: 32
+  max_attempts: 10
+  rate_kbit: 250
+  port: 5005
+  reading_interval_ms: 0
+timeout_margin_ms: 50
+deadline_ms: 2000          # bu koşuda anlamsız (okuma aralığı 0)
