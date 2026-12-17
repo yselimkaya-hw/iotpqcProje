@@ -1,5 +1,9 @@
 # Gece günlüğü (18 Aralık 2026)
 
+## Sabah özeti (geçici; bilgisayar kapanırsa burası okunur)
+- Bitti: 0, 1 (baseline + ağaç), 2 (firmware bellek), 3 (hazırlık). 4 (demo/downgrade) sürüyordu.
+- Başlatman gereken: aşağıda "3." başlığındaki komut (yaklaşık 10 dakika).
+
 ## Ayrıntılı günlük
 
 ### 0. Başlangıç (00:05)
