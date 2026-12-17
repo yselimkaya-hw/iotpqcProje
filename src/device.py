@@ -3,6 +3,7 @@
 Bütün sayılar configs/device.yaml'dan gelir ve şimdilik literatür değeridir (provisional).
 """
 
+import csv
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -11,7 +12,8 @@ import yaml
 
 from src.protocol import ACK_BYTES, HEADER_BYTES
 
-DEVICE_FILE = Path(__file__).resolve().parent.parent / "configs" / "device.yaml"
+ROOT = Path(__file__).resolve().parent.parent
+DEVICE_FILE = ROOT / "configs" / "device.yaml"
 
 
 @dataclass(frozen=True)
@@ -20,7 +22,9 @@ class Implementation:
     algorithm: str
     name: str
     nist_category: int
-    signature_bytes: int
+    signature_bytes: int           # ortalama
+    signature_max_bytes: int       # imza tamponu bu kadar yer ayırır
+    signature_sizes: tuple[tuple[int, float], ...]   # (uzunluk, olasılık); boşsa sabit uzunluk
     sign_cycles: int
     sign_stack_bytes: int | None   # None: bilinmiyor
     sign_ms: float
@@ -89,12 +93,20 @@ class Device:
                   fragment_bytes: int) -> int | None:
         """İmzalama stack'i + batch tamponu + imza tamponu + parça gönderim tamponu.
 
-        İmza, yeniden gönderim için saklanır. Gizli anahtarın flash'ta durduğu varsayılır.
+        İmza, yeniden gönderim için saklanır; uzunluğu değişkense tampon üst sınıra göre ayrılır. Gizli anahtarın flash'ta durduğu varsayılır.
         """
         if impl.sign_stack_bytes is None:
             return None
-        return (impl.sign_stack_bytes + batch * reading_bytes + impl.signature_bytes
+        return (impl.sign_stack_bytes + batch * reading_bytes + impl.signature_max_bytes
                 + HEADER_BYTES + fragment_bytes)
+
+
+def load_sizes(path: Path) -> tuple[tuple[int, float], ...]:
+    """scripts/measure_signature_sizes.py çıktısını (uzunluk, olasılık) çiftlerine çevirir."""
+    with path.open(newline="") as f:
+        counts = [(int(r["signature_bytes"]), int(r["count"])) for r in csv.DictReader(f)]
+    total = sum(c for _, c in counts)
+    return tuple((size, c / total) for size, c in counts)
 
 
 @cache
@@ -103,7 +115,11 @@ def load(path: Path = DEVICE_FILE) -> Device:
     cpu, radio = raw["cpu"], raw["radio"]
     implementations = tuple(
         Implementation(algorithm=alg, name=name, nist_category=a["nist_category"],
-                       signature_bytes=a["signature_bytes"], sign_cycles=i["sign_cycles"],
+                       signature_bytes=a["signature_bytes"],
+                       signature_max_bytes=a.get("signature_max_bytes", a["signature_bytes"]),
+                       signature_sizes=(load_sizes(ROOT / a["signature_sizes"])
+                                        if "signature_sizes" in a else ()),
+                       sign_cycles=i["sign_cycles"],
                        sign_stack_bytes=i["sign_stack_bytes"],
                        sign_ms=1000 * i["sign_cycles"] / cpu["clock_hz"],
                        gateway_verify_ms=a["gateway_verify_ms"], pc_sign_ms=a["pc_sign_ms"],

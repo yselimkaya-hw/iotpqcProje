@@ -32,7 +32,7 @@ Script sırasıyla:
 1. `.venv/` içinde bir Python ortamı kurar ve `requirements.txt`'teki paketleri yükler
    (`cmake` ve `ninja` da buradadır, sisteme kurulmaz).
 2. liboqs 0.17.0 kaynağını geçici bir klasöre indirir.
-3. Yalnızca projedeki dört PQC algoritmasını derler ve sonucu `.local/` içine koyar.
+3. Yalnızca projedeki PQC algoritmalarını derler ve sonucu `.local/` içine koyar.
 
 Kaldırmak için `.venv/` ve `.local/` klasörlerini silmek yeterlidir.
 
@@ -46,15 +46,17 @@ Her algoritma için anahtar üretir, imzalar, doğrular ve boyutları yazdırır
 
 | Algoritma | Açık anahtar | İmza |
 |---|---|---|
-| Falcon-512 | 897 | değişken, ort. ~655 (üst sınır 752) |
+| Falcon-512 | 897 | değişken, ort. 655 (ölçülen 646-665, üst sınır 752) |
+| Falcon-padded-512 | 897 | sabit 666 |
 | ML-DSA-44 | 1312 | 2420 |
 | ML-DSA-65 | 1952 | 3309 |
 | SLH-DSA-SHA2-128s | 32 | 7856 |
 | Ed25519 (referans) | 32 | 64 |
 
 - Ed25519 liboqs'ta bulunmadığı için `cryptography` paketinden gelir.
-- Falcon-512 imzasının boyutu her imzada biraz değişir. Analitik modeldeki `s` bu algoritma
-  için sabit bir sayı değildir.
+- Falcon-512 imzasının boyutu her imzada biraz değişir. Bu yüzden aynı B ve f ile bazı mesajlar
+  7, bazıları 8 parça olabilir. Model, `data/signature_sizes/Falcon-512.csv` içindeki 100.000
+  imzalık dağılımı kullanır. Yeniden ölçmek için: `scripts/measure_signature_sizes.py`.
 
 ## 3. Ağ emülasyonu (sudo gerekir)
 
@@ -221,6 +223,7 @@ uydurulan bir parametre yoktur.
 | `configs/runs_boundary.yaml` | Başarısı %95-99,9 olanlarda 2000 mesajlık başarı ölçümü | 1,4 saat |
 | `configs/runs_long.yaml` | T_s = 100 ms, yük 0,7-1,0 arası, 1000 mesaj | 2,6 saat |
 | `configs/runs_validate_1s.yaml` | T_s = 1 s'de kuyruk hesabının doğrulanması | 0,4 saat |
+| `configs/runs_repeat_outlier.yaml` | 1 s doğrulamasındaki uç koşunun 10 seed ile tekrarı | 6 dakika (`--workers 10`) |
 
 ```bash
 sudo systemd-inhibit --what=sleep:idle:handle-lid-switch .venv/bin/python scripts/run_grid.py \
@@ -239,11 +242,19 @@ doğrulanması için geçerlidir; seçici ve yeni ölçümler f = 50 ve 98 kulla
 ```bash
 .venv/bin/python scripts/select_report.py      # seçimler, çözümsüz koşullar, haritalar
 .venv/bin/python scripts/analyze_queue.py      # kararlılık ve kuyruk, ilk ızgarayla
+.venv/bin/python scripts/compare_falcon.py     # değişken ve sabit uzunluklu Falcon
+.venv/bin/python scripts/compare_selections.py ONCE.csv SONRA.csv   # seçim nerede değişti
 # Kampanyalar bitince:
 .venv/bin/python scripts/analyze_boundary.py
 .venv/bin/python scripts/analyze_queue.py --grid configs/runs_long.yaml
 .venv/bin/python scripts/analyze_queue.py --grid configs/runs_validate_1s.yaml \
     --samples configs/runs_service_f98.yaml
+.venv/bin/python scripts/analyze_optimism.py   # sınırdaki küçük sapmanın sebebi (~5 dakika)
+.venv/bin/python scripts/analyze_repeats.py --predict   # uç koşu: ölçümden önce öngörü
+.venv/bin/python scripts/analyze_repeats.py             # uç koşu: ölçüm ve model
+# Duyarlılık: yalnızca sabit uzunluklu Falcon; %99,5 başarı eşiği
+.venv/bin/python scripts/select_report.py --exclude Falcon-512 --results results/duyarlilik_sabit_falcon
+.venv/bin/python scripts/select_report.py --min-success 0.995 --results results/duyarlilik_esik_995
 ```
 
 - **Cihaz değerleri** `configs/device.yaml` içindedir, kaynaklarıyla birlikte. Hepsi geçicidir:
@@ -254,6 +265,15 @@ doğrulanması için geçerlidir; seçici ve yeni ölçümler f = 50 ve 98 kulla
   kısıtlarını uygular; kalanlar içinde okuma başına enerjisi en az olanı seçer.
 - **Enerji** = (radyo byte'ı x E_byte + imzalama cycle'ı x E_cycle) / B. ACK beklerken alıcıyı açık
   tutma enerjisi ana hedefte yoktur; `enerji+dinleme` hedefi olarak ayrıca raporlanır.
+- **Seçicinin kuyruğu** ölçülen servis örneklerinden değil model dağılımından hesaplanır: koşul
+  başına 30 örnek, yük 1'e yakınken yetmez. `--samples` yalnızca bu karşılaştırma içindir.
+- **Kararlı duruma ulaşmayan koşular** `queue_*.csv` içinde `steady_state = False` ile işaretlidir
+  ve R² onlar dahil ve hariç ayrı raporlanır.
+- **netem kayıplarının yeniden hesabı** (`src/netem_prng.py`): çekirdeğin rastgele sayı üretecini
+  aynı seed ile çalıştırır. Ölçülen kayıpların yalnızca netem'den geldiğini ve bir sapmanın
+  seed rastlantısı olup olmadığını gösterir.
+- **Falcon'un cycle değeri** sabit 666 byte'lık FN-DSA uygulamasından gelir; değişken uzunluklu
+  sürüm için de aynı değer varsayılmıştır.
 - **Kuyruk** (`src/model/queueing.py`): yük rho = E[S] / (B x T_s). rho >= 1 ise ortalama gecikme
   deney süresine bağlıdır; bu yapılandırmalar gecikme doğrulamasından çıkarılır.
 
@@ -263,6 +283,7 @@ doğrulanması için geçerlidir; seçici ve yeni ölçümler f = 50 ve 98 kulla
 | `results/figures/crossover_all.pdf` | Aynı harita, bütün senaryolar |
 | `results/figures/stability_*.pdf` | Kararlı ve uygulanabilir B aralıkları, senaryo başına |
 | `results/figures/queue_grid.pdf` | Kuyruk büyümesi ve bekleme tahminleri |
+| `results/falcon_variants.csv` | Sabit ve değişken uzunluklu Falcon: parça, başarı, enerji |
 | `results/selection.csv`, `results/no_option.csv` | Bütün seçimler; uygun seçenek olmayan koşullar ve sebepleri |
 
 ## Testler (sudo gerekmez)

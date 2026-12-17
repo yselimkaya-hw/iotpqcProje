@@ -5,6 +5,7 @@ from src import signatures as sig
 # Standartlardaki (açık anahtar, imza) boyutları. Falcon-512'de imza değişken: yalnızca üst sınır.
 EXPECTED = {
     "Falcon-512": (897, None),
+    "Falcon-padded-512": (897, 666),
     "ML-DSA-44": (1312, 2420),
     "ML-DSA-65": (1952, 3309),
     "SLH-DSA-SHA2-128s": (32, 7856),

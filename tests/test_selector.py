@@ -52,3 +52,21 @@ def test_ram_budget_changes_implementation():
     opts = options("endustriyel", 0)
     assert selector.select(opts, SET, 2, 16).impl.name == "m4fstack"
     assert selector.select(opts, replace(SET), 2, 128).impl.name == "m4f"
+
+
+def test_safety_margin_only_tightens_success():
+    opts = options("cevre", 10)
+    strict = replace(SET, min_success=0.995)
+    assert selector.select(opts, SET, 1, 64).impl.algorithm == "Falcon-512"
+    assert selector.select(opts, strict, 1, 64) is None
+    for c in opts:
+        assert set(c.violations(SET, 1, 64)) <= set(c.violations(strict, 1, 64))
+
+
+def test_compare_selections_lists_only_changes():
+    from scripts.compare_selections import KEY, compare
+    row = dict.fromkeys(KEY, "x") | {"algorithm": "Falcon-512", "implementation": "m4f",
+                                     "batch": "2", "energy_uj": "100"}
+    assert compare({1: row}, {1: dict(row)}) == []
+    changed, = compare({tuple("xxxxxx"): row}, {tuple("xxxxxx"): row | {"batch": "5", "energy_uj": "50"}})
+    assert changed["after"].endswith("B=5") and changed["energy_change_pct"] == -50

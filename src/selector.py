@@ -4,8 +4,11 @@ Kısıtlar (sırayla):
   güvenlik    NIST kategorisi >= taban
   RAM         imzalama stack'i + batch + imza + parça tamponu <= bütçe
   kararlılık  rho = E[S] / (B*T_s) < 1
-  başarı      mesajların K deneme içinde teslim oranı >= %99
+  başarı      mesajların K deneme içinde teslim oranı >= min_success (varsayılan %99)
   deadline    okumaların deadline içinde teslim oranı >= %99 (batch bekleme ve kuyruk dahil)
+
+Kuyruk, ölçülen servis örneklerinden değil MODEL dağılımından hesaplanır: koşul başına 30 ölçüm,
+yük 1'e yakınken ortalama beklemeyi güvenilir vermeye yetmiyor (T_s = 1 s doğrulamasında görüldü).
 
 Hedefler: enerji (ana hedef), byte (E_cycle = 0 özel durumu), gecikme (karşılaştırma için).
 """
@@ -44,6 +47,7 @@ class Condition:
 class Settings:
     scenarios: tuple[Scenario, ...]
     min_on_time: float
+    min_success: float          # modelin başarı tahmini için eşik (güvenlik payı buraya konur)
     floors: tuple[int, ...]
     ram_budgets_kb: tuple[int, ...]
     conditions: tuple[Condition, ...]
@@ -57,7 +61,7 @@ def load_settings(path: Path = SCENARIO_FILE) -> Settings:
     return Settings(
         scenarios=tuple(Scenario(name, s["interval_ms"], s["deadline_ms"])
                         for name, s in raw["scenarios"].items()),
-        min_on_time=raw["min_on_time"], floors=tuple(raw["nist_floors"]),
+        min_on_time=raw["min_on_time"], min_success=raw["min_success"], floors=tuple(raw["nist_floors"]),
         ram_budgets_kb=tuple(raw["ram_budgets_kb"]),
         conditions=tuple(Condition(p, d, f) for f in axes["fragment_bytes"]
                          for d in axes["delay_ms"] for p in axes["loss_pct"]),
@@ -87,7 +91,7 @@ class Candidate:
             failed.append("RAM")
         if self.rho >= 1:
             failed.append("kararlılık")
-        if self.success_rate < settings.min_on_time:
+        if self.success_rate < settings.min_success:
             failed.append("başarı")
         if self.on_time is not None and self.on_time < settings.min_on_time:
             failed.append("deadline")
@@ -116,16 +120,22 @@ def evaluate(dev: Device, impl: Implementation, batch: int, scenario: Scenario, 
                  timeout_ms=2 * cond.delay_ms + link["timeout_margin_ms"],
                  max_attempts=link["max_attempts"], port=0, delay_ms=cond.delay_ms,
                  loss_pct=cond.loss_pct, rate_kbit=link["rate_kbit"])
-    costs = analytic.Costs(impl.signature_bytes, impl.sign_ms, impl.gateway_verify_ms)
+    costs = analytic.Costs(impl.signature_bytes, impl.sign_ms, impl.gateway_verify_ms,
+                           impl.signature_sizes)
     service = queueing.service(cfg, costs)
     rho = queueing.utilization(service.mean, batch, scenario.interval_ms)
 
-    message = batch * link["reading_bytes"] + impl.signature_bytes
-    n = analytic.fragments(batch, link["reading_bytes"], impl.signature_bytes, cond.fragment_bytes)
-    q = analytic.attempt_success(n, cond.loss_pct / 100)
-    attempts = analytic.expected_attempts(q, cfg.max_attempts)
+    # Deneme, byte ve enerji her parça sayısı için ayrı hesaplanır, olasılıkla ağırlıklandırılır.
     success = service.success_rate
-    radio, sign = dev.energy_uj(impl, message, n, attempts, success)
+    attempts = radio = radio_bytes = sign = 0.0
+    for g in analytic.size_groups(cfg, costs):
+        q = analytic.attempt_success(g.n, cond.loss_pct / 100)
+        tries = analytic.expected_attempts(q, cfg.max_attempts)
+        group_radio, sign = dev.energy_uj(impl, g.message_bytes, g.n, tries,
+                                          analytic.delivery_success(q, cfg.max_attempts))
+        attempts += g.probability * tries
+        radio += g.probability * group_radio
+        radio_bytes += g.probability * tries * dev.attempt_radio_bytes(g.message_bytes, g.n)
     # ACK bekleme: teslim edilen denemede RTT, başarısız denemelerde zaman aşımı payı kadar
     listen_ms = success * 2 * cond.delay_ms + (attempts - success) * cfg.timeout_ms
 
@@ -141,7 +151,7 @@ def evaluate(dev: Device, impl: Implementation, batch: int, scenario: Scenario, 
     return Candidate(impl=impl, batch=batch, ram_bytes=ram, rho=rho, success_rate=success,
                      on_time=on_time, latency_ms=latency, radio_uj=radio / batch,
                      sign_uj=sign / batch,
-                     radio_bytes=attempts * dev.attempt_radio_bytes(message, n) / batch,
+                     radio_bytes=radio_bytes / batch,
                      listen_uj=listen_ms * dev.rx_mw / batch)
 
 

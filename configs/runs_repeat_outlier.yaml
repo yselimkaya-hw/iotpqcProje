@@ -1,0 +1,22 @@
+# T_s = 1 s doğrulamasındaki uç koşunun 10 bağımsız seed ile tekrarı.
+# İlk ölçüm: ortalama bekleme 758 ms, modelin beklediği 3665 ms. Parametreler aynı, yalnızca seed farklı.
+seed: 2001
+repeats: 10
+messages: 300
+raw_dir: data/raw_repeat_outlier
+frame_check: true
+sign: sensor
+grid:
+  algorithm: [ML-DSA-44]
+  batch: [1]
+  loss_pct: [2]
+  delay_ms: [200]
+  fragment_bytes: [98]
+fixed:
+  reading_bytes: 32
+  max_attempts: 10
+  rate_kbit: 250
+  port: 5005
+  reading_interval_ms: 1000
+timeout_margin_ms: 50
+deadline_ms: 10000         # varsayım (configs/scenarios.yaml, endustriyel)

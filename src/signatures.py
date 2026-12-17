@@ -1,4 +1,4 @@
-"""Beş imza algoritması için tek, ortak arayüz.
+"""Altı imza algoritması için tek, ortak arayüz.
 
 Deney kodu hangi kütüphanenin kullanıldığını bilmek zorunda kalmasın diye
 liboqs (PQC) ve cryptography (Ed25519) aynı üç fonksiyonun arkasına konur:
@@ -30,7 +30,8 @@ ED25519 = "Ed25519"
 
 # Projede kullanılan ad -> liboqs içindeki ad
 _OQS_NAMES = {
-    "Falcon-512": "Falcon-512",
+    "Falcon-512": "Falcon-512",                  # değişken uzunluk
+    "Falcon-padded-512": "Falcon-padded-512",    # sabit 666 byte
     "ML-DSA-44": "ML-DSA-44",
     "ML-DSA-65": "ML-DSA-65",
     "SLH-DSA-SHA2-128s": "SLH_DSA_PURE_SHA2_128S",

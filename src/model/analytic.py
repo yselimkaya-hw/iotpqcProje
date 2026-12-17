@@ -4,6 +4,9 @@ Varsayımlar:
   - Her paket, öncekilerden bağımsız olarak p olasılığıyla kaybolur (netem "loss random").
   - Tek bir parça kaybolursa bütün mesaj yeniden gönderilir; denemeler birbirini tamamlamaz.
   - Gecikme ve bant genişliği sabittir (jitter yok).
+  - Falcon-512'nin imza uzunluğu mesajdan mesaja değişir, bu yüzden n de rastgeledir. Ama aynı
+    mesajın bütün denemelerinde imza, dolayısıyla n AYNIDIR: önce n çekilir, sonra denemeler
+    yapılır. Formüller her n için ayrı hesaplanıp olasılıklarıyla ağırlıklandırılır.
   - Her mesaj BOŞ bir göndericiye gelir: önceki mesajın bitmesini bekleme modelde YOKTUR.
 
 Kullanılan semboller:
@@ -133,12 +136,39 @@ class Costs:
     sig_bytes: int
     sign_ms: float
     verify_ms: float
+    sig_sizes: tuple[tuple[int, float], ...] = ()   # (uzunluk, olasılık); boşsa hep sig_bytes
+
+
+@dataclass(frozen=True)
+class SizeGroup:
+    """Aynı sayıda parçaya bölünen mesajlar."""
+    n: int
+    probability: float
+    message_bytes: float   # gruptaki ortalama mesaj boyutu
+
+
+def size_groups(cfg: Config, costs: Costs) -> list[SizeGroup]:
+    """İmza uzunluğu dağılımını parça sayısı (n) dağılımına çevirir.
+
+    Örnek: B = 1, f = 98 iken Falcon-512 mesajlarının %40'ı 7, %60'ı 8 parçadır. Sabit uzunluklu
+    imzalarda tek grup vardır.
+    """
+    readings = cfg.batch * cfg.reading_bytes
+    by_n: dict[int, list[tuple[int, float]]] = {}
+    for size, probability in costs.sig_sizes or ((costs.sig_bytes, 1.0),):
+        n = fragments(cfg.batch, cfg.reading_bytes, size, cfg.fragment_bytes)
+        by_n.setdefault(n, []).append((size, probability))
+    groups = []
+    for n, members in sorted(by_n.items()):
+        total = sum(p for _, p in members)
+        groups.append(SizeGroup(n, total, readings + sum(s * p for s, p in members) / total))
+    return groups
 
 
 @dataclass(frozen=True)
 class Prediction:
-    n: int
-    q: float
+    n: float                   # ortalama parça sayısı
+    q: float                   # bir mesajın ilk denemesinin başarı olasılığı
     success_rate: float
     attempts_mean: float       # başarısızlar dahil
     latency_mean_ms: float     # yalnızca teslim edilenler, kuyruk hariç
@@ -151,19 +181,30 @@ def predict(cfg: Config, costs: Costs, deadline_ms: float) -> Prediction:
 
     Başarısız her deneme, bir sonrakine kadar tam bir zaman aşımı (cfg.wait_ms) bekletir. Son ve
     başarılı deneme ise yalnızca kendi süresi kadar sürer. Bu yüzden zaman aşımı (E-1) kez eklenir.
+
+    İmza uzunluğu değişkense her n için bu hesap ayrı yapılır. Başarı, deneme ve deadline n'nin
+    olasılığıyla ağırlıklandırılır; gecikme yalnızca teslim edilenlerde ölçüldüğü için ağırlığı
+    olasılık * başarı'dır (az parçalı mesajlar teslim edilenler arasında biraz daha sıktır).
     """
-    n = fragments(cfg.batch, cfg.reading_bytes, costs.sig_bytes, cfg.fragment_bytes)
-    q = attempt_success(n, cfg.loss_pct / 100)
-    message_bytes = cfg.batch * cfg.reading_bytes + costs.sig_bytes
-    fixed = costs.sign_ms + attempt_ms(cfg, n, message_bytes, costs.verify_ms)
-    retry = cfg.wait_ms(n)
-    attempts, attempts_std = attempts_if_delivered(q, cfg.max_attempts)
-    return Prediction(
-        n=n, q=q,
-        success_rate=delivery_success(q, cfg.max_attempts),
-        attempts_mean=expected_attempts(q, cfg.max_attempts),
-        latency_mean_ms=(batch_wait_mean_ms(cfg.batch, cfg.reading_interval_ms) + fixed
-                         + (attempts - 1) * retry),
-        latency_std_ms=attempts_std * retry,
-        deadline_miss_rate=deadline_miss(cfg, q, fixed, retry, deadline_ms),
-    )
+    wait = batch_wait_mean_ms(cfg.batch, cfg.reading_interval_ms)
+    mean_n = mean_q = success = attempts_mean = miss = 0.0
+    latency_sum = latency_square_sum = 0.0
+    for g in size_groups(cfg, costs):
+        q = attempt_success(g.n, cfg.loss_pct / 100)
+        fixed = costs.sign_ms + attempt_ms(cfg, g.n, g.message_bytes, costs.verify_ms)
+        retry = cfg.wait_ms(g.n)
+        attempts, attempts_std = attempts_if_delivered(q, cfg.max_attempts)
+        delivered = delivery_success(q, cfg.max_attempts)
+        latency, std = wait + fixed + (attempts - 1) * retry, attempts_std * retry
+        mean_n += g.probability * g.n
+        mean_q += g.probability * q
+        success += g.probability * delivered
+        attempts_mean += g.probability * expected_attempts(q, cfg.max_attempts)
+        miss += g.probability * deadline_miss(cfg, q, fixed, retry, deadline_ms)
+        latency_sum += g.probability * delivered * latency
+        latency_square_sum += g.probability * delivered * (std ** 2 + latency ** 2)
+    mean = latency_sum / success if success else math.inf
+    variance = latency_square_sum / success - mean ** 2 if success else 0.0
+    return Prediction(n=mean_n, q=mean_q, success_rate=success, attempts_mean=attempts_mean,
+                      latency_mean_ms=mean, latency_std_ms=math.sqrt(max(0.0, variance)),
+                      deadline_miss_rate=miss)

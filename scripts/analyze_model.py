@@ -14,6 +14,7 @@ import argparse
 import math
 import statistics
 import sys
+from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
@@ -64,7 +65,9 @@ def load(g: grid.Grid, raw_dir: Path) -> tuple[list[dict], dict[str, Costs]]:
         s["verify"] += [float(m["verify_ms"]) for m in messages if m["verify_ms"]]
     # Modelin ölçümden aldığı tek girdi: imza boyutu ve CPU süreleri. Gecikmeye uydurma yok.
     costs = {alg: Costs(round(statistics.fmean(s["size"])), statistics.fmean(s["sign"]),
-                        statistics.fmean(s["verify"])) for alg, s in samples.items()}
+                        statistics.fmean(s["verify"]),
+                        tuple((size, c / len(s["size"])) for size, c in sorted(Counter(s["size"]).items())))
+             for alg, s in samples.items()}
     rows = []
     for name, cfg in g.configs.items():
         m, p = measured[name], predict(cfg, costs[cfg.algorithm], g.deadline_ms)

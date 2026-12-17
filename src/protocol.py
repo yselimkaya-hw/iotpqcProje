@@ -17,7 +17,8 @@ HEADER_BYTES = _DATA.size           # 13
 ACK_BYTES = _ACK.size               # 6
 
 # Başlıktaki 1 byte'lık algoritma numaraları. Sonradan değiştirilmemeli.
-ALG_IDS = {"Falcon-512": 1, "ML-DSA-44": 2, "ML-DSA-65": 3, "SLH-DSA-SHA2-128s": 4, "Ed25519": 5}
+ALG_IDS = {"Falcon-512": 1, "ML-DSA-44": 2, "ML-DSA-65": 3, "SLH-DSA-SHA2-128s": 4, "Ed25519": 5,
+           "Falcon-padded-512": 6}
 
 
 @dataclass(frozen=True)

@@ -29,8 +29,19 @@ pqm4_source: &pqm4 "pqm4 benchmarks.md, commit 1e8dc49 (cycle'lar 24 MHz'de, fla
 signatures:
   Falcon-512:
     nist_category: 1
-    signature_bytes: 655     # liboqs ortalaması (değişken uzunluk)
+    signature_bytes: 655     # 100.000 liboqs imzasının ortalaması (değişken uzunluk, 646-665)
+    signature_max_bytes: 752 # liboqs üst sınırı; tampon buna göre ayrılır
+    signature_sizes: data/signature_sizes/Falcon-512.csv
     gateway_verify_ms: 0.32
+    pc_sign_ms: 0.93
+    implementations:
+      m4f: {sign_cycles: 22469685, sign_stack_bytes: 41952, default: true, source: *pqm4,
+            note: "fndsa_provisional-512: geçici FN-DSA sürümü, yalnızca 10 çalıştırma. Bu
+              uygulama sabit 666 byte üretir; değişken uzunluk için de aynı cycle varsayıldı"}
+  Falcon-padded-512:         # sabit uzunluk; FN-DSA'nın uzunluğu da 666'dır (c-fn-dsa, fndsa.h)
+    nist_category: 1
+    signature_bytes: 666
+    gateway_verify_ms: 0.32  # Falcon-512 ile aynı varsayıldı
     pc_sign_ms: 0.93
     implementations:
       m4f: {sign_cycles: 22469685, sign_stack_bytes: 41952, default: true, source: *pqm4,

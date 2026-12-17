@@ -8,6 +8,7 @@ scenarios:
   cevre:      {interval_ms: 60000, deadline_ms: 600000, assumption: true}
 
 min_on_time: 0.99              # okumaların en az bu oranı deadline içinde teslim edilmeli
+min_success: 0.99              # modelin mesaj başarısı için eşik; güvenlik payı için büyütülebilir
 nist_floors: [1, 2, 3]         # güvenlik tabanları (her biri ayrı raporlanır)
 ram_budgets_kb: [16, 64, 128]  # sensörde imzalama için ayrılabilecek RAM
 

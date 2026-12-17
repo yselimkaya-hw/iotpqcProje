@@ -20,8 +20,10 @@ echo "== 1/3 Python ortamı: $VENV"
 # cmake, ninja'yı PATH üzerinden bulur; ikisi de .venv içinde.
 export PATH="$VENV/bin:$PATH"
 
-# Kurulu sürüm doğruysa yeniden derleme. (Başlık dosyası sürümü metin olarak içerir.)
-if grep -qs "OQS_VERSION_TEXT \"$LIBOQS_VERSION\"" "$PREFIX/include/oqs/oqsconfig.h"; then
+# Kurulu sürüm doğruysa ve son eklenen algoritmayı içeriyorsa yeniden derleme.
+CONFIG_H="$PREFIX/include/oqs/oqsconfig.h"
+if grep -qs "OQS_VERSION_TEXT \"$LIBOQS_VERSION\"" "$CONFIG_H" \
+        && grep -qs "define OQS_ENABLE_SIG_falcon_padded_512 1" "$CONFIG_H"; then
     echo "== liboqs $LIBOQS_VERSION zaten kurulu, derleme atlandı."
 else
     # Kaynak kod geçici klasörde durur, script bitince silinir.
@@ -35,13 +37,13 @@ else
     echo "== 3/3 liboqs derleniyor"
     # BUILD_SHARED_LIBS : Python ctypes ile .so yükler, statik kütüphane işe yaramaz
     # OQS_BUILD_ONLY_LIB: liboqs'un kendi testlerini derleme (daha hızlı)
-    # OQS_MINIMAL_BUILD : yalnızca projedeki dört algoritma (hepsini derlemek dakikalar sürer)
+    # OQS_MINIMAL_BUILD : yalnızca projedeki algoritmalar (hepsini derlemek dakikalar sürer)
     # INSTALL_LIBDIR    : her dağıtımda lib/ olsun (bazılarında lib64/ olur)
     cmake -S "$BUILD_DIR/liboqs" -B "$BUILD_DIR/build" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
         -DBUILD_SHARED_LIBS=ON \
         -DOQS_BUILD_ONLY_LIB=ON \
-        -DOQS_MINIMAL_BUILD="SIG_falcon_512;SIG_ml_dsa_44;SIG_ml_dsa_65;SIG_slh_dsa_pure_sha2_128s" \
+        -DOQS_MINIMAL_BUILD="SIG_falcon_512;SIG_falcon_padded_512;SIG_ml_dsa_44;SIG_ml_dsa_65;SIG_slh_dsa_pure_sha2_128s" \
         -DCMAKE_INSTALL_LIBDIR=lib \
         -DCMAKE_INSTALL_PREFIX="$PREFIX" >/dev/null
     cmake --build "$BUILD_DIR/build" --target install >/dev/null

@@ -2,7 +2,7 @@
 
 import hashlib
 import itertools
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import yaml
@@ -37,12 +37,14 @@ def costs(cfg: Config) -> Costs:
     """Yapılandırmanın model girdileri: emülasyon varsa sensörün, yoksa bilgisayarın imza süresi."""
     impl = device.load().default(cfg.algorithm)
     return Costs(impl.signature_bytes, max(impl.pc_sign_ms, cfg.sign_emulation_ms),
-                 impl.gateway_verify_ms)
+                 impl.gateway_verify_ms, impl.signature_sizes)
 
 
 def _selected(cfg: Config, select: dict) -> bool:
     """select altındaki [alt, üst] aralıkları; değerler analitik modelden hesaplanır."""
-    service = queueing.service(cfg, costs(cfg))
+    # Seçim bilerek ortalama imza uzunluğuyla yapılır: hangi koşulların ölçüleceğini belirler,
+    # sonucu değil. Uzunluk dağılımı kullanılsaydı tamamlanmış kampanyaların listesi değişirdi.
+    service = queueing.service(cfg, replace(costs(cfg), sig_sizes=()))
     values = {"success": service.success_rate}
     if cfg.reading_interval_ms:
         values["rho"] = queueing.utilization(service.mean, cfg.batch, cfg.reading_interval_ms)
@@ -56,6 +58,7 @@ def load(path: Path) -> Grid:
     select: {rho: [0.7, 1.0]} ya da {success: [0.95, 0.999]} -> yalnızca bu aralıktakiler
     frame_check: true -> parça 127 byte'lık 802.15.4 çerçevesine sığmıyorsa hata ver
     raw_dir           -> ham ölçüm klasörü (varsayılan data/raw)
+    repeats: 10       -> her yapılandırma 10 ayrı seed ile ölçülür; ada _r0 ... _r9 eklenir
     """
     raw = yaml.safe_load(Path(path).read_text())
     axes, dev = raw["grid"], device.load()
@@ -68,14 +71,16 @@ def load(path: Path) -> Grid:
     configs = {}
     for values in itertools.product(*(axes[key] for key in order)):
         point = dict(zip(order, values))
-        name = config_name(**point)
         emulation = (round(dev.default(point["algorithm"]).sign_ms, 3)
                      if raw.get("sign", "pc") == "sensor" else 0.0)
-        cfg = Config(seed=derive_seed(raw["seed"], name), messages=raw["messages"],
-                     timeout_ms=2 * point["delay_ms"] + raw["timeout_margin_ms"],
-                     sign_emulation_ms=emulation, **point, **raw["fixed"])
-        if _selected(cfg, raw.get("select", {})):
-            configs[name] = cfg
+        repeats = raw.get("repeats", 1)
+        for r in range(repeats):
+            name = config_name(**point) + (f"_r{r}" if repeats > 1 else "")
+            cfg = Config(seed=derive_seed(raw["seed"], name), messages=raw["messages"],
+                         timeout_ms=2 * point["delay_ms"] + raw["timeout_margin_ms"],
+                         sign_emulation_ms=emulation, **point, **raw["fixed"])
+            if _selected(cfg, raw.get("select", {})):
+                configs[name] = cfg
     return Grid(configs, raw["deadline_ms"], raw["seed"], ROOT / raw.get("raw_dir", "data/raw"))
 
 

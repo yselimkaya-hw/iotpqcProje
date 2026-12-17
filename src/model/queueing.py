@@ -22,14 +22,19 @@ class Service:
 
     k = 0..K-1: (k+1). denemede teslim, S = g + k*tau + A,  olasılık q(1-q)^k
     k = K     : vazgeçildi,             S = g + K*tau,      olasılık (1-q)^K
+
+    İmza uzunluğu değişkense (Falcon-512) bu K+1 değer her parça sayısı n için ayrı yazılır ve
+    olasılıkları P(n) ile çarpılır: dağılım, n'ye göre ağırlıklı bir karışımdır.
     """
     values: tuple[float, ...]
     probabilities: tuple[float, ...]
-    unlimited_mean: float   # K sınırı olmasaydı E[S]; q = 0 ise sonsuz
+    delivered: tuple[bool, ...]   # o durumda mesaj teslim edildi mi
+    unlimited_mean: float         # K sınırı olmasaydı E[S]; q = 0 ise sonsuz
 
     @property
     def success_rate(self) -> float:
-        return 1 - self.probabilities[-1]
+        """sum_n P(n) * [1 - (1-q_n)^K]"""
+        return 1 - sum(p for p, ok in zip(self.probabilities, self.delivered) if not ok)
 
     @property
     def mean(self) -> float:
@@ -50,7 +55,7 @@ class Service:
             E[F] = (1-q)/q,   Var[F] = (1-q)/q^2
             S = (g + A) + tau*F  =>  Var[S] = tau^2 (1-q)/q^2
             c_s^2 = tau^2 (1-q) / (q*(g+A) + (1-q)*tau)^2
-        K sınırı varken F, K'de kesilir ve F = K iken A harcanmaz. Yalnızca K+1 olası değer
+        K sınırı varken F, K'de kesilir ve F = K iken A harcanmaz. Sonlu sayıda olası değer
         olduğu için Var[S] = sum P(F=k) (S_k - E[S])^2 toplamı doğrudan (yaklaşıksız) alınır.
         g sabit olduğu için varyansa girmez, ama E[S]'yi büyüterek c_s'yi küçültür.
         """
@@ -61,16 +66,20 @@ class Service:
 
 def service(cfg: Config, costs: analytic.Costs) -> Service:
     """Yapılandırmanın servis süresi dağılımı. costs.sign_ms sensördeki imzalama süresidir."""
-    n = analytic.fragments(cfg.batch, cfg.reading_bytes, costs.sig_bytes, cfg.fragment_bytes)
-    q = analytic.attempt_success(n, cfg.loss_pct / 100)
-    attempt = analytic.attempt_ms(cfg, n, cfg.batch * cfg.reading_bytes + costs.sig_bytes,
-                                  costs.verify_ms)
-    tau, k_max = cfg.wait_ms(n), cfg.max_attempts
-    return Service(
-        values=tuple(costs.sign_ms + k * tau + (attempt if k < k_max else 0)
-                     for k in range(k_max + 1)),
-        probabilities=tuple(q * (1 - q) ** k for k in range(k_max)) + ((1 - q) ** k_max,),
-        unlimited_mean=(costs.sign_ms + attempt + (1 / q - 1) * tau) if q > 0 else math.inf)
+    values, probabilities, delivered, unlimited = [], [], [], 0.0
+    k_max = cfg.max_attempts
+    for g in analytic.size_groups(cfg, costs):
+        q = analytic.attempt_success(g.n, cfg.loss_pct / 100)
+        attempt = analytic.attempt_ms(cfg, g.n, g.message_bytes, costs.verify_ms)
+        tau = cfg.wait_ms(g.n)
+        for k in range(k_max + 1):
+            ok = k < k_max
+            values.append(costs.sign_ms + k * tau + (attempt if ok else 0))
+            probabilities.append(g.probability * (1 - q) ** k * (q if ok else 1))
+            delivered.append(ok)
+        unlimited += g.probability * (costs.sign_ms + attempt + (1 / q - 1) * tau
+                                      if q > 0 else math.inf)
+    return Service(tuple(values), tuple(probabilities), tuple(delivered), unlimited)
 
 
 def utilization(mean_service: float, batch: int, interval_ms: float) -> float:
@@ -120,7 +129,7 @@ def sample_services(service_: Service, size, seed: int) -> tuple[np.ndarray, np.
     """Dağılımdan servis süreleri çeker: (süreler, teslim edildi mi)."""
     rng = np.random.default_rng(seed)
     k = np.searchsorted(np.cumsum(service_.probabilities)[:-1], rng.random(size), side="right")
-    return np.asarray(service_.values)[k], k < len(service_.values) - 1
+    return np.asarray(service_.values)[k], np.asarray(service_.delivered)[k]
 
 
 def on_time_rate(services: np.ndarray, delivered: np.ndarray, batch: int, interval_ms: float,

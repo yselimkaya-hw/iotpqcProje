@@ -27,6 +27,8 @@ from src import experiment, grid, metrics, stats  # noqa: E402
 from src.model import analytic, queueing  # noqa: E402
 from src.plotting import INK, WIDTH, plt, save  # noqa: E402
 
+STEADY = (20, 200_000)   # kararlı durum hesabı: bağımsız koşu x mesaj
+
 TEXT = {"tr": {"rho": r"Model yükü $\rho$", "growth": "Kuyruk büyümesi / $B T_s$",
                "theory": r"beklenen: max(0, $\rho$-1)", "measured": "ölçüm",
                "model_w": "Tahmin edilen bekleme (ms)", "measured_w": "Ölçülen ortalama bekleme (ms)",
@@ -83,6 +85,14 @@ def build_rows(g: grid.Grid, samples: grid.Grid | None) -> list[dict]:
             "latency_no_queue_model_ms": analytic.predict(cfg, grid.costs(cfg), g.deadline_ms)
             .latency_mean_ms,
         }
+        # Gerçek kararlı durum: aynı dağılımla çok uzun koşular, ilk %20'si ısınma diye atılır.
+        # Bu uzunluktaki koşunun beklentisi bunun çok altındaysa ortalama henüz oturmamıştır.
+        steady = float("inf")
+        if rho < 1:
+            draws, _ = queueing.sample_services(service, STEADY, seed=3)
+            steady = float(queueing.lindley_waits(draws, period)[:, STEADY[1] // 5:].mean())
+        row["wait_steady_ms"] = steady
+        row["steady_state"] = rho < 1 and not (steady > 100 and finite < 0.8 * steady)
         if samples:
             s = measured_services(samples, name, cfg.sign_emulation_ms)
             if s is None:
@@ -120,15 +130,23 @@ def print_waits(rows: list[dict], min_delivered: int) -> None:
              ("sonlu koşu (Lindley, model)", "wait_finite_ms")]
     if all(r.get("wait_lindley_samples_ms", "") != "" for r in stable):
         kinds.append(("Lindley, ölçülen servis", "wait_lindley_samples_ms"))
-    print(f"\nToplam gecikme, rho < 1 ve en az {min_delivered} teslim ({len(stable)} yapılandırma)")
-    print(f"{'':<30}{'R²':>8}{'MAPE %':>9}{'bekleme ort. (ms)':>19}")
-    measured = [r["latency_measured_ms"] for r in stable]
-    for title, key in kinds:
-        waits = [r[key] if key else 0.0 for r in stable]
-        predicted = [r["latency_no_queue_model_ms"] + w for r, w in zip(stable, waits)]
-        print(f"{title:<30}{stats.r2(measured, predicted):>8.3f}"
-              f"{stats.mape(measured, predicted):>9.1f}{statistics.fmean(waits):>19.1f}")
-    print(f"{'ölçülen':<30}{'':>17}{statistics.fmean(r['wait_measured_ms'] for r in stable):>19.1f}")
+    short = [r for r in stable if not r["steady_state"]]
+    subsets = [("hepsi", stable)]
+    if short:
+        subsets += [("kararlı duruma ulaşmayanlar hariç", [r for r in stable if r["steady_state"]]),
+                    ("yalnızca kararlı duruma ulaşmayanlar", short)]
+    for subset_title, subset in subsets:
+        print(f"\nToplam gecikme, rho < 1 ve en az {min_delivered} teslim: {subset_title} "
+              f"({len(subset)} yapılandırma)")
+        print(f"{'':<30}{'R²':>8}{'MAPE %':>9}{'bekleme ort. (ms)':>19}")
+        measured = [r["latency_measured_ms"] for r in subset]
+        for title, key in kinds:
+            waits = [r[key] if key else 0.0 for r in subset]
+            predicted = [r["latency_no_queue_model_ms"] + w for r, w in zip(subset, waits)]
+            r2 = stats.r2(measured, predicted) if len(subset) > 1 else float("nan")
+            print(f"{title:<30}{r2:>8.3f}{stats.mape(measured, predicted):>9.1f}"
+                  f"{statistics.fmean(waits):>19.1f}")
+        print(f"{'ölçülen':<30}{'':>17}{statistics.fmean(r['wait_measured_ms'] for r in subset):>19.1f}")
 
     print(f"\n{'rho':<12}{'sayı':>5}{'ölçülen':>10}{'Kingman':>10}{'KLB':>10}{'sonlu koşu':>12}   (bekleme, ms)")
     for low, high in [(0, 0.5), (0.5, 0.7), (0.7, 0.85), (0.85, 0.95), (0.95, 1)]:
@@ -138,12 +156,19 @@ def print_waits(rows: list[dict], min_delivered: int) -> None:
                       ("wait_measured_ms", "wait_kingman_ms", "wait_klb_ms", "wait_finite_ms")]
             print(f"{low:g}-{high:<9g}{len(group):>5}{values[0]:>10.0f}{values[1]:>10.0f}"
                   f"{values[2]:>10.0f}{values[3]:>12.0f}")
-    # Kararlı durum ile bu uzunluktaki koşunun beklentisi ayrışıyorsa ortalama henüz oturmamıştır.
-    short = [r["name"] for r in stable if r["wait_klb_ms"] > 100
-             and r["wait_finite_ms"] < 0.8 * r["wait_klb_ms"]]
-    print(f"Kararlı duruma yaklaşmak için koşusu kısa kalanlar (sonlu < 0,8 x KLB): {len(short)}")
-    for name in short[:10]:
-        print(f"  {name}")
+    print(f"\nKararlı duruma ulaşmayan koşular (sonlu koşu beklentisi < 0,8 x kararlı durum): {len(short)}")
+    print(f"{'':<34}{'rho':>6}{'ölçülen':>9}{'sonlu':>8}{'kararlı':>9}{'KLB':>8}   (bekleme, ms)")
+    for r in short:
+        print(f"{r['name']:<34}{r['rho_model']:>6.3f}{r['wait_measured_ms']:>9.0f}"
+              f"{r['wait_finite_ms']:>8.0f}{r['wait_steady_ms']:>9.0f}{r['wait_klb_ms']:>8.0f}")
+
+    wrong = [r for r in stable if r["steady_state"] and r["wait_klb_ms"] > 100
+             and r["wait_steady_ms"] < 0.8 * r["wait_klb_ms"]]
+    if wrong:
+        print(f"Koşusu yeterli ama KLB'nin belirgin fazla tahmin ettiği: {len(wrong)}")
+        for r in wrong:
+            print(f"{r['name']:<34}{r['rho_model']:>6.3f}{r['wait_measured_ms']:>9.0f}"
+                  f"{r['wait_finite_ms']:>8.0f}{r['wait_steady_ms']:>9.0f}{r['wait_klb_ms']:>8.0f}")
 
 
 def draw(rows: list[dict], path: Path, t: dict) -> None:

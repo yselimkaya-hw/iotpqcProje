@@ -2,6 +2,8 @@
 """Seçici raporu: her güvenlik tabanı için seçimler, çözümsüz koşullar ve geçiş haritaları.
 
 Kullanım (sudo gerekmez): .venv/bin/python scripts/select_report.py [--lang en]
+Duyarlılık: --min-success 0.995 (güvenlik payı), --exclude Falcon-512 (yalnızca sabit uzunluk);
+bu durumda ana sonuçların üzerine yazmamak için --results ile başka bir klasör verin.
 
 Çıktılar:
     results/selection.csv             her koşul, taban, RAM bütçesi ve hedef için seçim
@@ -14,6 +16,7 @@ Kullanım (sudo gerekmez): .venv/bin/python scripts/select_report.py [--lang en]
 import argparse
 import sys
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,6 +33,10 @@ from src.selector import Condition  # noqa: E402
 OBJECTIVES = ["enerji", "enerji+dinleme", "byte", "gecikme"]
 SCALES = np.logspace(-1, 1, 81)        # E_byte/E_cycle: nominalin 0,1 - 10 katı
 MAP_LOSSES = np.arange(0, 12.01, 0.125)   # bunun üstünde zaten uygun seçenek yok
+# Haritadaki sayılar; 0 = uygun seçenek yok
+CODES = {"Falcon-512": 1, "Falcon-padded-512": 2, "ML-DSA-44": 3, "ML-DSA-65": 4,
+         "SLH-DSA-SHA2-128s": 5}
+FALCON = [CODES["Falcon-512"], CODES["Falcon-padded-512"]]
 MAP_FLOOR, MAP_RAM_KB = 1, 64          # Falcon'un aday olabildiği taban ve bütçe
 
 TEXT = {
@@ -138,7 +145,6 @@ def crossover(dev, settings, sc, delay, fragment) -> tuple[np.ndarray, list[int]
     Oran yalnızca hedefi değiştirir, kısıtları değiştirmez: adaylar her kayıp için bir kez
     değerlendirilir.
     """
-    codes = {"Falcon-512": 1, "ML-DSA-44": 2, "ML-DSA-65": 3, "SLH-DSA-SHA2-128s": 4}
     grid_map, batches = np.zeros((len(SCALES), len(MAP_LOSSES))), []
     for j, p in enumerate(MAP_LOSSES):
         opts = selector.candidates(dev, sc, Condition(float(p), delay, fragment), settings)
@@ -147,14 +153,13 @@ def crossover(dev, settings, sc, delay, fragment) -> tuple[np.ndarray, list[int]
                            default=0))
         for i, scale in enumerate(SCALES):
             best = selector.select(feasible, settings, MAP_FLOOR, MAP_RAM_KB, "enerji", scale)
-            grid_map[i, j] = codes[best.impl.algorithm] if best else 0
+            grid_map[i, j] = CODES[best.impl.algorithm] if best else 0
     return grid_map, batches
 
 
 def draw_crossover(dev, settings, path, t, scenarios, delays, fragment, height) -> dict:
     nominal = dev.tx_byte_uj / dev.cycle_uj
-    colors = ListedColormap([NONE_COLOR] + [ALGORITHM_COLOR[a] for a in
-                            ("Falcon-512", "ML-DSA-44", "ML-DSA-65", "SLH-DSA-SHA2-128s")])
+    colors = ListedColormap([NONE_COLOR] + [ALGORITHM_COLOR[a] for a in CODES])
     fig, axes = plt.subplots(len(scenarios), len(delays), sharex=True, sharey=True,
                              figsize=(WIDTH, height), layout="constrained", squeeze=False)
     maps, seen = {}, set()
@@ -165,7 +170,7 @@ def draw_crossover(dev, settings, path, t, scenarios, delays, fragment, height) 
             maps[sc.name, delay] = (m, batches)
             limit = max((p for p, b in zip(MAP_LOSSES, batches) if b), default=-1)
             seen |= set(np.unique(m).astype(int))
-            ax.pcolormesh(MAP_LOSSES, SCALES * nominal, m, cmap=colors, vmin=-0.5, vmax=4.5,
+            ax.pcolormesh(MAP_LOSSES, SCALES * nominal, m, cmap=colors, vmin=-0.5, vmax=len(CODES) + 0.5,
                           shading="nearest", edgecolors="face", linewidth=0.3)
             ax.axhline(nominal, color=INK, lw=0.9, ls="--")
             if limit >= 0:
@@ -181,8 +186,8 @@ def draw_crossover(dev, settings, path, t, scenarios, delays, fragment, height) 
                             ha="left", fontsize=7.5)
     fig.supxlabel(t["loss"], fontsize=8)
     fig.supylabel(t["ratio"], fontsize=8)
-    names = {0: t["none"], 1: "Falcon-512", 2: "ML-DSA-44", 3: "ML-DSA-65", 4: "SLH-DSA-128s"}
-    handles = [Patch(facecolor=colors(k), label=names[k]) for k in (2, 1, 3, 4, 0) if k in seen]
+    names = {0: t["none"]} | {code: alg.replace("-SHA2", "") for alg, code in CODES.items()}
+    handles = [Patch(facecolor=colors(k), label=names[k]) for k in (3, 1, 2, 4, 5, 0) if k in seen]
     handles += [plt.Line2D([], [], color=INK, lw=0.9, ls="--", label=t["nominal"]),
                 plt.Line2D([], [], color=INK, lw=0.9, ls=":", label=t["limit"])]
     fig.legend(handles=handles, loc="outside upper center", ncols=len(handles), frameon=False,
@@ -196,7 +201,7 @@ def print_crossover(maps: dict) -> None:
     print(f"\n### ML-DSA-44 <-> Falcon-512 geçişi (taban {MAP_FLOOR}, {MAP_RAM_KB} KB, nominal cihaz)")
     middle = len(SCALES) // 2
     for (name, delay), (m, batches) in maps.items():
-        falcon = np.flatnonzero(m[middle] == 1)
+        falcon = np.flatnonzero(np.isin(m[middle], FALCON))
         if not len(falcon):
             print(f"{name:<12} D={delay:>3}: Falcon-512 hiç seçilmiyor")
             continue
@@ -207,7 +212,7 @@ def print_crossover(maps: dict) -> None:
             cause = f"kısıtlar ML-DSA-44'te B'yi küçültüyor ({batches[j - 1]} -> {batches[j]})"
         else:
             cause = "ML-DSA-44 uygulanabilir ama daha pahalı"
-        back = " (arada ML-DSA-44'e geri dönüyor)" if np.any(m[middle][j:] == 2) else ""
+        back = " (arada ML-DSA-44'e geri dönüyor)" if np.any(m[middle][j:] == CODES["ML-DSA-44"]) else ""
         print(f"{name:<12} D={delay:>3}: Falcon %{MAP_LOSSES[j]:g} - %{MAP_LOSSES[falcon[-1]]:g} "
               f"kayıpta{back}; sebep: {cause}")
 
@@ -220,12 +225,12 @@ def batch_range(batches: list[int]) -> str:
 
 def draw_stability(dev, settings, options, sc, fragment, path, t) -> None:
     """Hücre rengi durum, yazı B aralığı. Cihaz modelindeki varsayılan uygulamalarla."""
-    algorithms = [a for a in ALGORITHM_COLOR if a != "Ed25519"]
+    algorithms = [a for a in CODES if any(i.algorithm == a for i in dev.implementations)]
     conds = [c for c in settings.conditions if c.fragment_bytes == fragment]
     delays = sorted({c.delay_ms for c in conds})
     losses = sorted({c.loss_pct for c in conds})
     colors = ListedColormap([NONE_COLOR, "#cce3fd", "#519ced"])
-    fig, axes = plt.subplots(2, 2, sharex=True, sharey=True, figsize=(WIDTH, 3.7),
+    fig, axes = plt.subplots(2, 2, sharex=True, sharey=True, figsize=(WIDTH, 4.2),
                              layout="constrained")
     for ax, delay in zip(axes.flat, delays):
         state = np.zeros((len(algorithms), len(losses)))
@@ -258,8 +263,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Seçici raporu ve haritalar")
     parser.add_argument("--lang", choices=list(TEXT), default="tr", help="grafiklerin dili")
     parser.add_argument("--results", type=Path, default=ROOT / "results")
+    parser.add_argument("--min-success", type=float, help="modelin başarı eşiği (güvenlik payı)")
+    parser.add_argument("--exclude", nargs="+", default=[], help="aday olmayacak algoritmalar")
     args = parser.parse_args()
     dev, settings, t = device.load(), selector.load_settings(), TEXT[args.lang]
+    if args.min_success:
+        settings = replace(settings, min_success=args.min_success)
+    dev = replace(dev, implementations=tuple(i for i in dev.implementations
+                                             if i.algorithm not in args.exclude))
     figures = args.results / "figures" / ("" if args.lang == "tr" else args.lang)
     args.results.mkdir(parents=True, exist_ok=True)
 

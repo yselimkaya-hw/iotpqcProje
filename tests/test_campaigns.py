@@ -35,3 +35,9 @@ def test_verdict():
     assert verdict(0.995, 0.991, 0.998, 0.99) == "doğrulandı"
     assert verdict(0.995, 0.970, 0.985, 0.99) == "UYUŞMUYOR"
     assert verdict(0.985, 0.980, 0.992, 0.99) == "belirsiz"
+
+
+def test_repeats_get_different_seeds():
+    g = grid.load(CONFIGS / "runs_repeat_outlier.yaml")
+    assert len(g.configs) == 10 and len({c.seed for c in g.configs.values()}) == 10
+    assert set(g.configs) == {f"ML-DSA-44_B1_p2_D200_f98_r{i}" for i in range(10)}
