@@ -112,6 +112,12 @@ def main() -> None:
           f"%95 aralığında {np.sum((waits >= low) & (waits <= high))}/{len(waits)}")
     print(f"KS = {ks:.3f}, %5 eşiği {ks_critical(len(waits)):.3f}: "
           f"{'model ile uyumlu' if ks < ks_critical(len(waits)) else 'model ile UYUMSUZ'}")
+    # KS az örnekle zayıftır; ortalama ayrıca sınanır: modelden çekilen aynı sayıda koşunun
+    # ortalaması ne sıklıkla ölçülen (ve seed'lerden öngörülen) ortalama kadar yüksek çıkıyor?
+    means = np.random.default_rng(1).choice(model, (100_000, len(waits))).mean(axis=1)
+    replay = statistics.fmean(predictions.values())
+    print(f"Modelde {len(waits)} koşunun ortalaması ölçülen kadar yüksek: %{100 * np.mean(means >= waits.mean()):.1f}; "
+          f"netem hesabı ({replay:.0f} ms) kadar yüksek: %{100 * np.mean(means >= replay):.1f}")
     print(f"İlk ölçüm {first:.0f} ms: model dağılımında %{percentile(first):.1f}")
     args.results.mkdir(parents=True, exist_ok=True)
     experiment.write_csv(args.results / "repeat_outlier.csv", rows)
