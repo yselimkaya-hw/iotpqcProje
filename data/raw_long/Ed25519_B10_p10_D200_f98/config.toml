@@ -1,0 +1,22 @@
+seed = 1130138487
+
+[message]
+algorithm = "Ed25519"
+batch = 10
+reading_bytes = 32
+messages = 1000
+reading_interval_ms = 100
+
+[transport]
+fragment_bytes = 98
+timeout_ms = 450
+max_attempts = 10
+port = 5005
+
+[network]
+delay_ms = 200
+loss_pct = 10
+rate_kbit = 250
+
+[sensor]
+sign_emulation_ms = 2.953

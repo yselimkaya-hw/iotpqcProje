@@ -1,0 +1,22 @@
+seed = 1626204873
+
+[message]
+algorithm = "ML-DSA-44"
+batch = 1
+reading_bytes = 32
+messages = 300
+reading_interval_ms = 1000
+
+[transport]
+fragment_bytes = 98
+timeout_ms = 70
+max_attempts = 10
+port = 5005
+
+[network]
+delay_ms = 10
+loss_pct = 5
+rate_kbit = 250
+
+[sensor]
+sign_emulation_ms = 23.471

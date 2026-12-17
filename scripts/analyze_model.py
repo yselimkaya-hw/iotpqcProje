@@ -108,6 +108,8 @@ def print_errors(rows: list[dict]) -> None:
     ]
     print(f"\n{'':<34}{'yapıl.':>7}{'R²':>9}{'MAPE %':>9}{'MAE':>10}")
     for title, subset, m_key, p_key in table:
+        if not subset:   # ör. okuma aralığı 0 olan ızgarada "aşırı yüklü" grubu boştur
+            continue
         m, p = [r[m_key] for r in subset], [r[p_key] for r in subset]
         print(f"{title:<34}{len(subset):>7}{stats.r2(m, p):>9.3f}{stats.mape(m, p):>9.1f}"
               f"{stats.mae(m, p):>10.3f}")

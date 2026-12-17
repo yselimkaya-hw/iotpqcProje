@@ -1,0 +1,22 @@
+seed = 2846145932
+
+[message]
+algorithm = "Falcon-512"
+batch = 20
+reading_bytes = 32
+messages = 30
+reading_interval_ms = 0
+
+[transport]
+fragment_bytes = 98
+timeout_ms = 70
+max_attempts = 10
+port = 5005
+
+[network]
+delay_ms = 10
+loss_pct = 5
+rate_kbit = 250
+
+[sensor]
+sign_emulation_ms = 0.0
