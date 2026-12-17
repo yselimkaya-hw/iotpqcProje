@@ -18,3 +18,7 @@ results/figures/*
 !results/duyarlilik_*/
 results/duyarlilik_*/*
 !results/duyarlilik_*/*.csv
+
+# firmware/bench: indirilen kaynaklar ve derleme çıktısı
+firmware/bench/deps/
+firmware/bench/build/
