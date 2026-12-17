@@ -1,0 +1,27 @@
+# Uyarlanabilir gönderenin ayarları ve benzetim senaryosu (docs/demo_downgrade_plan.md).
+seed: 5001
+runs: 20                      # her (saldırı, politika) çifti için bağımsız koşu
+scenario: endustriyel         # T_s ve deadline configs/scenarios.yaml'dan
+delay_ms: 50
+fragment_bytes: 98
+ram_kb: 64
+duration_s: 3000
+attack_s: [1000, 2000]        # saldırı penceresi
+base_loss_pct: 1              # saldırı dışındaki doğal kayıp
+
+estimator:
+  window_attempts: 60         # kayıp tahmininde kullanılan son deneme sayısı
+  rtt_gain: 0.125             # RFC 6298'deki yumuşatma katsayısı
+
+hysteresis:
+  min_gain_pct: 10            # daha ucuz seçime ancak bu kadar kazanç varsa geç
+  confirm: 3                  # ... ve art arda bu kadar karar aynı şeyi söylerse
+  dwell_messages: 10          # ... ve son değişimden beri bu kadar mesaj gönderildiyse
+
+# loss_pct: saldırı açıkken tek yön kayıp. period_s: açık/kapalı süresi (yoksa sürekli açık).
+# kill_attempt: her denemede TEK bir parçayı hedefli düşürme olasılığı (kayıp oranından bağımsız).
+attacks:
+  yok: {}
+  surekli: {loss_pct: 6}
+  darbeli: {loss_pct: 6, period_s: 60}
+  hedefli: {kill_attempt: 0.5}

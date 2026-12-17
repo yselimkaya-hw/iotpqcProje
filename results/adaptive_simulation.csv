@@ -1,0 +1,25 @@
+attack,policy,runs,energy_mj,late_pct,category1_pct,changes,recovery_s,energy_std_mj
+yok,savunmasız (taban 1),20,1.225,0.12,0.0,0.7,0.0,0.047
+yok,histerezis (taban 1),20,1.226,0.12,0.0,0.6,0.0,0.047
+yok,taban 2,20,1.226,0.12,0.0,0.95,0.0,0.047
+yok,taban 2 + histerezis,20,1.224,0.12,0.0,0.55,0.0,0.045
+yok,sabit ML-DSA-44 B=10,20,1.225,0.12,0.0,0.0,0.0,0.047
+yok,sabit Falcon B=5,20,4.002,0.0,100.0,0.0,0.0,0.009
+surekli,savunmasız (taban 1),20,2.756,1.431,95.16,10.8,351.75,0.305
+surekli,histerezis (taban 1),20,2.906,1.512,94.808,7.8,385.05,0.345
+surekli,taban 2,20,14.95,11.532,0.0,5.55,94.2,0.504
+surekli,taban 2 + histerezis,20,14.897,11.615,0.0,4.55,98.45,0.48
+surekli,sabit ML-DSA-44 B=10,20,3.695,20.55,0.0,0.0,0.0,0.244
+surekli,sabit Falcon B=5,20,4.308,0.025,100.0,0.0,0.0,0.032
+darbeli,savunmasız (taban 1),20,2.246,1.268,93.452,4.8,256.5,0.067
+darbeli,histerezis (taban 1),20,2.274,1.293,93.402,3.8,287.75,0.118
+darbeli,taban 2,20,6.138,6.533,0.0,18.95,105.6,0.718
+darbeli,taban 2 + histerezis,20,6.21,6.826,0.0,17.05,113.35,0.642
+darbeli,sabit ML-DSA-44 B=10,20,2.469,10.345,0.0,0.0,0.0,0.211
+darbeli,sabit Falcon B=5,20,4.163,0.0,100.0,0.0,0.0,0.029
+hedefli,savunmasız (taban 1),20,3.371,0.938,85.384,11.7,353.55,0.476
+hedefli,histerezis (taban 1),20,3.635,0.863,86.131,8.4,369.05,0.489
+hedefli,taban 2,20,5.035,1.095,0.0,23.05,86.3,0.772
+hedefli,taban 2 + histerezis,20,5.605,1.089,0.0,15.95,105.1,0.771
+hedefli,sabit ML-DSA-44 B=10,20,2.095,3.505,0.0,0.0,0.0,0.142
+hedefli,sabit Falcon B=5,20,4.459,0.225,100.0,0.0,0.0,0.042

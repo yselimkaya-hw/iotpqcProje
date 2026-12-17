@@ -261,7 +261,7 @@ Stres, taban 1, ≥ 64 KB'de çözümsüz koşullar: p ≥ %10'un hepsi (24); p 
 | 2. Analitik modelin doğruluğu | Tamam |
 | 3. Model tabanlı seçici sabit seçimlere göre ne kazandırıyor, küçük bir ağaç ona ne kadar yaklaşıyor? | Tamam (bölüm 7) |
 | 4. RAM'in etkisi | Tamam: imzalama bölüm 1'de, doğrulama ve birleştirme bölüm 8'de. Stack QEMU'da ölçüldü; gerçek kart yok |
-| 5. Downgrade saldırısına karşı koruma | Yapılmadı, sıradaki aşama |
+| 5. Downgrade saldırısına karşı koruma | Tasarım ve ağsız ön benzetim var (`docs/demo_downgrade_plan.md`); ağ deneyi yapılmadı |
 
 ## 6. Şekiller ve üreten scriptler
 

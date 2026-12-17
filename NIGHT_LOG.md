@@ -1,8 +1,52 @@
 # Gece günlüğü (18 Aralık 2026)
 
-## Sabah özeti (geçici; bilgisayar kapanırsa burası okunur)
-- Bitti: 0, 1 (baseline + ağaç), 2 (firmware bellek), 3 (hazırlık). 4 (demo/downgrade) sürüyordu.
-- Başlatman gereken: aşağıda "3." başlığındaki komut (yaklaşık 10 dakika).
+## Sabah özeti
+
+**Dal:** `gece-calismasi`. Push edilmedi, sudo kullanılmadı, ağ koşusu yapılmadı. 126 test geçiyor.
+
+### Bitenler
+| Madde | Durum | Nerede |
+|---|---|---|
+| 1a. Sabit seçimler ve kural | bitti | `results/SUMMARY.md` bölüm 7a |
+| 1b. Karar ağacı | bitti | `results/SUMMARY.md` bölüm 7b, `fig6_tree.pdf` |
+| 2. Firmware bellek ölçümü | bitti, dört uygulama da çalıştı | `results/SUMMARY.md` bölüm 8, `firmware/README.md` |
+| 3. Sabit Falcon ağ doğrulaması | hazır, **sen başlatacaksın** | aşağıdaki komut |
+| 4. Demo ve downgrade tasarımı | doküman ve ağsız ön benzetim bitti | `docs/demo_downgrade_plan.md` |
+
+### Yarım kalan
+- Sensör ve ağ geçidinin demo sürümü, saldırgan programı ve canlı ekran yazılmadı: önce aşağıdaki kararlar gerekiyor.
+- Gerçek kartta süre ölçümü yok; QEMU süre ölçemez.
+
+### Senin başlatacağın komut (yaklaşık 10 dakika, bilgisayar prizde olsun)
+```bash
+cd ~/local/projects/iotpqcProje
+sudo systemd-inhibit --what=sleep:idle:handle-lid-switch .venv/bin/python scripts/run_grid.py \
+    --grid configs/runs_falcon_padded.yaml --workers 8
+.venv/bin/python scripts/analyze_falcon_padded.py
+```
+
+### Öne çıkan sonuçlar
+1. **Seçici B = 1'e göre yaklaşık %85 enerji kazandırıyor.** "Hep ML-DSA-44 B = 10"a göre enerji kazancı ise %0: uygulanabildiği
+   her yerde zaten en iyi seçim o. Fark, taban 1 ve 64 KB'de çözümlü 128 durumun 82'sinde kısıtları bozması.
+2. **Karar ağacı küçük (61 byte) ama modelin yerini tutmuyor.** Taban 1'de çözümlü koşullarda doğruluk %77, seçimlerin %16'sı
+   kısıt bozuyor. Görülmemiş okuma aralığına genellemiyor. Bütün koşullardaki %96 gibi doğruluklar yanıltıcı.
+3. **Stack değerleri pqm4 ile en çok %2,2 farklı**, hiçbir RAM kararı değişmiyor. RAM kısıtı imzalamadan geliyor; doğrulama
+   bütün uygulamalarda 16 KB'ye rahat sığıyor.
+4. **Downgrade'i histerezis değil, güvenlik tabanı engelliyor** (ön benzetim). Bedeli: taban 2'de sürekli saldırı enerjiyi
+   yaklaşık 12 katına çıkarıyor.
+
+### Verdiğim önemli kararlar (gerekçeleri aşağıda)
+- Her güvenlik tabanı için ayrı ağaç; eğitim ızgarayla değil rastgele koşullarla.
+- Kural tabanlı seçicinin eşikleri sonuçlara göre ayarlanmadı, ama analiz tabloları bilinerek yazıldı.
+- `newlib` olmadığı için pqm4'ün test düzeni yerine kendi küçük düzeneğim; algoritma koduna dokunulmadı.
+- `device.yaml` pqm4 değerleriyle kaldı.
+
+### Senden beklenen kararlar
+1. Uygun seçenek yokken sensör ne yapsın? (Önerim: okuma başına enerjiye üst sınır.)
+2. Demo sürümünde ACK'e kimlik doğrulama ve tazelik kontrolü eklensin mi? (Önerim: evet, yalnızca demo sürümüne.) Kodu
+   okurken şu anki protokolde üç açık buldum: ACK taklit edilebiliyor, tek sahte parça birleştirmeyi sıfırlıyor, eski
+   mesaj yeniden kabul ediliyor. Ölçümleri etkilemez; makalede yazılmalı.
+3. Sensör firmware'i ile ağ geçidi aynı Falcon sürümünü kullanmalı: pqm4'ün FN-DSA'sı liboqs'un Falcon'u ile uyumlu değil.
 
 ## Ayrıntılı günlük
 
@@ -59,3 +103,11 @@ Dört uygulamanın dördü de derlendi ve çalıştı; atlanan yok. Sonuçlar: `
 - İmzalama ve doğrulama için ayrı programlar derlendi; flash, sensör ve alıcı rolleri için ayrı okunabiliyor.
 - **`device.yaml` değiştirilmedi:** fark en çok 108 byte ve hiçbir RAM kararını değiştirmiyor.
 - QEMU'da süre ölçülmedi; nedeni `firmware/README.md`'de.
+
+### 4. Demo ve downgrade (00:25-00:30)
+- Doküman: `docs/demo_downgrade_plan.md`. Yazılan kod: `src/adaptive.py` (kayıp ve gecikme tahmini, histerezis) ve
+  `scripts/simulate_adaptive.py` (ağsız benzetim).
+- **Sensör ve ağ geçidi programlarına dokunulmadı:** eski ölçümlerin protokolü değişmesin.
+- **Uygulanamaz seçimden çıkış histerezis beklemez;** beklemesi deadline kaçırmak demek olurdu.
+- Benzetim parametreleri (%6 kayıp, 60 s darbe, pencere 60 deneme) bir kez yazıldı, sonuca göre ayarlanmadı.
+- Benzetimde gecikme biliniyor varsayıldı; gecikme tahmini canlı deneyde sınanacak.
