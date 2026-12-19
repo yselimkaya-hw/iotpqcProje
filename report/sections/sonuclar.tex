@@ -1,1 +1,561 @@
-% (yazılacak)
+% Sonuçlar. Bütün sayılar results/SUMMARY.md (bölüm 1-4, 7, 8) ve oradaki CSV'lerden.
+\section{Sonuçlar}
+\label{sec:sonuclar}
+
+\subsection{Model doğrulaması (RQ1, RQ2)}
+
+Model, yedi kampanyadaki 2256 koşuyla (226.500 mesaj) karşılaştırıldı. Alıcıda geçersiz çıkan imza olmadı.
+Bu bölümdeki ilk beş doğrulama değişken uzunluklu Falcon-512 ile yapıldı. Ana sonuçlarda kullanılan sabit
+uzunluklu Falcon ayrıca doğrulandı (bölümün sonu).
+
+\textbf{İlk ızgara.} 1400 koşu, $T_s = 0{,}1$~s. Model ile ölçüm arasındaki uyum:
+\begin{itemize}
+  \item Başarı oranında $R^2 = 0{,}992$.
+  \item Ortalama deneme sayısında $R^2 = 0{,}972$.
+  \item Kuyruk hariç gecikmede $R^2 = 0{,}976$ (en az 10 teslimi olan 957 koşu).
+\end{itemize}
+Sapmalar rastlantıyla uyumludur. $|z| > 2$ olan koşuların oranı başarıda \%5,3, gecikmede \%4,0'dır; rastlantı
+için beklenen oran yaklaşık \%5'tir. Kararsız koşu sayısı modelde 969, ölçümde 971 çıktı
+(Şekil~\ref{fig:val-success}, \ref{fig:val-latency}, \ref{fig:val-stability}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig2a_validation_success}
+\caption{Mesaj başarı oranı: analitik model (çizgi) ve ölçüm (nokta, hata çubuğuyla). Sütunlar algoritmalar, satırlar
+parça boyutudur ($f = 50$ ve $100$ byte); renkler $B$'yi gösterir. İlk ızgara, 1400 koşu, değişken uzunluklu
+Falcon-512. Başarı oranında $R^2 = 0{,}992$.}
+\label{fig:val-success}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig2b_validation_latency}
+\caption{Kuyruk hariç teslim gecikmesi: model tahmini ve ölçüm (en az 10 teslimi olan 957 koşu, $R^2 = 0{,}976$).
+Gecikmeye uydurulmuş parametre yoktur.}
+\label{fig:val-latency}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig2d_validation_stability}
+\caption{İlk ızgarada kararlılık ve bekleme. (a)~Ölçülen kuyruk büyümesi ($BT_s$ birimiyle) ile modelin yükü
+$\rho$; düz çizgi, beklenen $\max(0, \rho - 1)$ ilişkisidir. Kararsız koşu sayısı modelde 969, ölçümde 971.
+(b)~$\rho < 1$ koşularında ölçülen ortalama bekleme ile Kingman, KLB ve sonlu koşu (Lindley) tahminleri.
+Koşu başına yalnızca 30 mesaj olduğu için saçılma büyüktür; kuyruk modelleri ayrıca uzun koşularla doğrulandı
+(Şekil~\ref{fig:val-queue}).}
+\label{fig:val-stability}
+\end{figure*}
+
+\textbf{Uygulanabilirlik sınırı.} Bu kampanyada 36 koşu, her birinde 2000 mesaj ölçüldü. Modelin
+``başarı $\ge$ \%99'' kararı 30 koşuda doğrulandı; 6 koşuda sonuç belirsiz kaldı; uyuşmazlık olmadı.
+``Belirsiz'', ölçümün \%95 güven aralığının \%99'u içermesi demektir. Model değeri 36 koşunun 32'sinde
+güven aralığının içinde kaldı.
+
+Toplamda ölçülen başarı \%99,024, model \%99,120 çıktı ($z = -2{,}8$). Bu fark ilk bakışta modelin hafif iyimser
+olduğunu düşündürür. Bunu sınamak için çekirdeğin kayıp üreteci 400 başka seed ile yeniden hesaplandı. Ortalama
+\%99,1202 çıktı; yani model yanlı değil. Ölçülen kadar düşük bir sonuç 400 seed'in 1'inde görülüyor. Bu yüzden
+seçiciye güvenlik payı eklenmedi.
+
+Eşik \%99,5 olsaydı 2016 seçimin 48'i değişirdi:
+\begin{itemize}
+  \item 24'ünde ($p = \%5$, $f = 50$) Falcon $B = 5$'ten $2$'ye iner ve enerji \%136,5 artar;
+  \item 24'ü ($p = \%10$, $f = 98$) çözümsüz kalır.
+\end{itemize}
+
+\textbf{Uzun kuyruk koşuları.} 77 koşu, her birinde 1000 mesaj; $T_s = 0{,}1$~s, $\rho = 0{,}7$--$1$. Sonuçlar
+Tablo~\ref{tab:kuyruk} ve Şekil~\ref{fig:val-queue}'dadır. Hariç tutulan 5 koşu ($\rho \ge 0{,}97$), 1000 mesajda
+kararlı duruma ulaşmayan koşulardır. Hariç tutma ölçütü modelden hesaplanır, ölçüme bakmaz. Bu beş koşu
+dışarıda bırakılınca Lindley yöntemi en iyi sonucu verir. KLB ayrıca 2 koşuda beklemeyi belirgin biçimde fazla
+tahmin ediyor.
+
+\begin{table}[t]
+\centering
+\caption{Uzun kuyruk koşularında toplam gecikme (77 koşu).}
+\label{tab:kuyruk}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{$R^2$} & MAPE & $R^2$ \\
+Model & hepsi & 72 koşu & 72 koşu & yalnız 5 \\
+\midrule
+Lindley (sonlu koşu) & 0,682 & \textbf{0,947} & \%7,9 & $-0{,}62$ \\
+KLB & $-1{,}600$ & 0,898 & \%9,4 & $-13{,}0$ \\
+Kingman & $-1{,}685$ & 0,841 & \%12,7 & $-13{,}3$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig2c_validation_queue}
+\caption{Uzun kuyruk koşuları (77 koşu, 1000'er mesaj, $\rho = 0{,}7$--$1$). (a)~Bütün koşular kararlı bölgede;
+ölçülen kuyruk büyümesi sıfıra yakın. (b)~Ölçülen ortalama bekleme ile Kingman, KLB ve sonlu koşu (Lindley)
+tahminleri. 1000 mesajda kararlı duruma ulaşmayan 5 koşu ($\rho \ge 0{,}97$) dışarıda bırakılınca toplam gecikmede
+Lindley $R^2 = 0{,}947$ verir.}
+\label{fig:val-queue}
+\end{figure*}
+
+\textbf{$T_s = 1$~s doğrulaması.} 25 koşu, her birinde 300 mesaj. Bütün koşularla Lindley $R^2 = 0{,}194$ çıktı.
+Kararlı duruma ulaşmayan tek koşu ($\rho \approx 0{,}97$) hariç tutulunca sonuçlar şöyledir:
+\begin{itemize}
+  \item Lindley \textbf{0,964}, KLB 0,960, Kingman 0,736.
+  \item Ortalama bekleme ölçümde 289~ms, Lindley'de 339~ms.
+\end{itemize}
+
+\textbf{$\rho \approx 0{,}98$'de tekrar deneyi.} $T_s = 1$~s doğrulamasındaki uç koşu, 10 farklı seed'le tekrarlandı
+(ML-DSA-44, $B = 1$, $p = \%2$, $D = 200$~ms; 300'er mesaj). Sonuçlar:
+\begin{itemize}
+  \item Model (20.000 koşu): ortalama bekleme 3651~ms.
+  \item Bu seed'lerin kayıplarıyla koşudan önce hesaplanan değer: 5991~ms.
+  \item Ölçüm: 6100~ms.
+\end{itemize}
+Dağılım testi geçiyor: KS $= 0{,}341$, \%5 eşiği $0{,}409$. 10 koşunun 9'u modelin \%95 aralığında
+(983--10.757~ms). Ortalama testi ise geçmiyor: modelde 10 koşunun ortalamasının bu kadar yüksek çıkma olasılığı
+\%0,6'dır.
+
+Fark, seed'lere düşen kayıplardan geliyor. Aynı seed'lerin kayıplarıyla yapılan hesap her koşuyu
+\%1,1--2,5 farkla tutturuyor. Ölçüm her seferinde biraz yukarıda kalıyor; bu küçük farkın sebebi incelenmedi.
+$\rho$ 1'e bu kadar yakınken 300 mesajlık tek bir koşu ortalama beklemeyi güvenilir vermiyor: aynı ayarda 2,1 ile
+15,2~s arası ölçüldü (Şekil~\ref{fig:repeat}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig5_repeat_distribution}
+\caption{$\rho \approx 0{,}98$'de koşu ortalaması beklemenin kümülatif dağılımı (ML-DSA-44, $B = 1$, $p = \%2$,
+$D = 200$~ms, $T_s = 1$~s). Çizgi: model (20.000 koşu). Noktalar: 10 tekrar ölçümü. Kesikli çizgi: ilk uç ölçüm
+(758~ms). Dağılım testi geçiyor (KS $= 0{,}341$), ortalama testi geçmiyor (modelde \%0,6 olasılık).}
+\label{fig:repeat}
+\end{figure}
+
+\textbf{Falcon parça sayısı düzeltmesi.} İlk modelde Falcon'un ortalama imza uzunluğu kullanılmıştı. Model,
+parça sayısının dağılımını kullanacak şekilde düzeltildi. $T_s = 1$~s'deki 8 Falcon $B = 1$ koşusunda tahmini
+ortalama bekleme 301~ms'den 222~ms'ye indi; ölçüm 202~ms. $B = 2$'de (4 koşu) tahmin değişmedi: 520~ms, ölçüm
+433~ms. Düzeltme, enerji hedefindeki 2016 seçimin hiçbirini değiştirmedi.
+
+\textbf{Sabit uzunluklu Falcon.} Seçicinin Falcon seçtiği bölgeden 8 nokta ölçüldü, her birinde 500 mesaj
+(Tablo~\ref{tab:falcon-padded}). Sonuçlar:
+\begin{itemize}
+  \item Model başarısı 8 koşunun 8'inde ölçümün \%95 güven aralığında.
+  \item Servis süresinde $R^2 = 0{,}992$.
+  \item Deneme sayısında ve servis süresinde $|z| > 2$ olan koşu yok.
+\end{itemize}
+Sekiz koşunun kayıpları netem üretecinin yeniden hesabıyla birebir aynı çıktı. Son koşudaki deneme fazlalığı
+(2,72'ye karşı 2,56) koşudan önce bu hesapla öngörülmüştü; fark seed'den geliyor.
+
+\begin{table}[t]
+\centering
+\caption{Falcon-padded-512 ağ doğrulaması (500'er mesaj). Koşul: $B$, $p$ (\%), $D$ (ms), $f$.}
+\label{tab:falcon-padded}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Koşul & Başarı \% (ölç./model) & Deneme (ölç./model) & Servis ms (ölç./model) & $z$ \\
+\midrule
+B10 p1 D100 f50 & 100 / 100 & 1,240 / 1,235 & 345,7 / 344,1 & 0,2 \\
+B10 p2 D50 f98 & 100 / 100 & 1,266 / 1,274 & 207,8 / 209,6 & $-0{,}3$ \\
+B5 p2 D200 f50 & 100 / 100 & 1,374 / 1,439 & 649,3 / 681,5 & $-1{,}8$ \\
+B5 p5 D50 f50 & 99,60 / 99,37 & 2,546 / 2,502 & 480,9 / 470,5 & 0,6 \\
+B10 p5 D10 f98 & 99,80 / 99,96 & 1,852 / 1,850 & 179,4 / 179,0 & 0,1 \\
+B10 p5 D200 f98 & 99,80 / 99,96 & 1,878 / 1,850 & 897,3 / 881,9 & 0,6 \\
+B2 p10 D50 f98 & 99,60 / 99,26 & 2,498 / 2,562 & 425,1 / 436,1 & $-0{,}7$ \\
+B2 p10 D200 f98 & 99,00 / 99,26 & 2,720 / 2,562 & 1284,3 / 1204,7 & 1,9 \\
+\bottomrule
+\end{tabular}
+\\[2pt]\footnotesize\raggedright $z$: servis süresi için.
+\end{table}
+
+\subsection{Algoritma geçiş haritası}
+
+Kategori~1 tabanında en iyi algoritma kayba göre değişiyor: düşük kayıpta ML-DSA-44, yüksek kayıpta Falcon.
+64~KB RAM ile çözümü olan 128 durumun 69'unda ML-DSA-44, 59'unda Falcon seçiliyor. Nominal cihazda ve $f = 98$
+iken Falcon'un başladığı kayıp oranı Tablo~\ref{tab:gecis}'te verilmiştir. Şekil~\ref{fig:crossover}, endüstriyel
+senaryo için haritayı ve sonucun cihaz parametrelerine duyarlılığını gösteriyor.
+
+\begin{table}[t]
+\centering
+\caption{Falcon'un seçilmeye başladığı kayıp oranı (taban~1, 64~KB, $f = 98$, nominal cihaz). Harita adımı 0,125 puan.}
+\label{tab:gecis}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Senaryo & $D = 10$ & 50 & 100 & 200~ms \\
+\midrule
+Stres & \%2,25 & \%1,5 & \%0,875 & \%0,25 \\
+Endüstriyel & \%2,625 & \%2,125 & \%1,375 & \%0,375\textsuperscript{*} \\
+Yavaş izleme & \%3,5 & \%3,5 & \%3,5 & \%3,5 \\
+Çevre izleme & \%3,375 & \%3,375 & \%3,375 & \%3,375 \\
+\bottomrule
+\end{tabular}
+\\[2pt]\footnotesize\raggedright
+Falcon'un üst sınırı: streste $D$ sırasıyla \%8,625 / 4,75 / 2,625 / 0,875; endüstriyelde \%10,375 ($D = 200$'de
+\%10,25); yavaş ve çevre izlemede \%10,375.
+\textsuperscript{*}\,Bu panelde seçim daha yüksek kayıpta bir süre ML-DSA-44'e geri dönüyor.
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig1_crossover_map}
+\caption{Endüstriyel senaryoda ($T_s = 1$~s, taban~1, 64~KB, $f = 98$) seçilen algoritma. Yatay eksen tek yön kayıp
+oranı, dikey eksen radyo byte'ı ile CPU cycle'ının enerji oranıdır ($E_\text{byte}/E_\text{cycle}$, cycle/byte).
+Kesikli çizgi nominal cihazı ($\approx 2340$ cycle/byte), noktalı çizgi ML-DSA-44'ün uygulanabilirlik sınırını
+gösterir. Radyo görece pahalılaştıkça (yukarı) Falcon daha düşük kayıpta seçilmeye başlar.}
+\label{fig:crossover}
+\end{figure*}
+
+\textbf{Geçişin sebebi, ML-DSA-44'ün büyük batch'i kullanamaz hâle gelmesidir.} Stres senaryosunda ML-DSA-44,
+geçiş noktasında uygulanabilirliğini tümüyle yitiriyor. Diğer senaryolarda kısıtlar $B$'yi küçültüyor
+(10 → 5 ya da 5 → 2) ve okuma başına enerji sıçrıyor. Bütün senaryoların haritası Ek'teki
+Şekil~\ref{fig:crossover-all}'dadır.
+
+\textbf{Taban 2 ve 3'te algoritma seçimi koşula göre değişmiyor.} Çözümü olan her durumda taban~2'de ML-DSA-44,
+taban~3'te ML-DSA-65 seçiliyor. Bu tabanlarda Falcon (kategori~1) aday olamaz; koşula göre uyarlanan tek
+şey $B$'dir. 16~KB RAM'de taban~1 için de seçim her zaman ML-DSA-44'tür.
+
+\textbf{Hedef değişirse seçim de değişebilir.} Enerji hedefiyle çözümü olan 747 durumda algoritma şu sayıda
+durumda farklı çıkıyor:
+\begin{itemize}
+  \item ACK beklerken dinleme enerjisi de sayılırsa: 26;
+  \item yalnızca gönderilen byte en aza indirilirse: 138;
+  \item gecikme en aza indirilirse: 106.
+\end{itemize}
+
+\subsection{Enerjinin dağılımı}
+
+İki algoritmanın enerjisi farklı yerde harcanıyor. Örnek koşul: endüstriyel senaryo, $D = 50$~ms, $f = 98$,
+$p = \%2$, $B = 10$.
+\begin{itemize}
+  \item ML-DSA-44: okuma başına 1,54~mJ; bunun \%80'i radyo.
+  \item Falcon: okuma başına 2,09~mJ; bunun \%84'ü imzalama.
+\end{itemize}
+Bu yüzden kayıp, yani yeniden gönderim, ML-DSA-44'ü daha çok etkiliyor (Tablo~\ref{tab:enerji},
+Şekil~\ref{fig:energy}).
+
+\begin{table}[t]
+\centering
+\caption{Okuma başına enerji, en ucuz uygulanabilir $B$ ile (endüstriyel, $D = 50$~ms, $f = 98$).}
+\label{tab:enerji}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Kayıp $p$ & ML-DSA-44 & Falcon-padded-512 \\
+\midrule
+\%0 & 1,00~mJ ($B = 10$) & 2,02~mJ ($B = 10$) \\
+\%3 & 3,66~mJ ($B = 5$) & 2,13~mJ ($B = 10$) \\
+\%5 & uygulanabilir değil & 2,24~mJ ($B = 10$) \\
+\%10 & uygulanabilir değil & 11,23~mJ ($B = 2$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig4_energy}
+\caption{Okuma başına enerji (endüstriyel senaryo, $D = 50$~ms, $f = 98$). (a)~Her algoritma için en ucuz
+uygulanabilir $B$ ile; etiketler seçilen $B$'yi gösterir. (b)~$p = \%2$'de $B$'ye göre radyo (açık) ve imzalama
+(koyu) payları; $\times$ uygulanabilir olmayan çiftleri işaretler. ML-DSA'nın enerjisinin çoğu radyoda,
+Falcon'unki imzalamada harcanır.}
+\label{fig:energy}
+\end{figure*}
+
+\textbf{SLH-DSA-SHA2-128s hiç seçilmiyor.} İmzalaması bu cihazda yaklaşık 45,6~s sürüyor ve mesaj başına
+yaklaşık 6~J harcıyor. pqm4'te optimize bir uygulaması yok; optimize sürümle sonuç iyileşebilir.
+
+\textbf{Sabit ve değişken uzunluklu Falcon.} İki sürüm arasındaki fark genelde küçük. ($f$, $B$) çiftlerinin
+yedisinde parça sayısı aynı; sabit uzunluk enerjiyi en çok \%0,48 artırıyor. Parça sayısının değişebildiği üç
+çift Tablo~\ref{tab:falcon-var}'dadır.
+
+Değişkenden sabite geçince Falcon'un seçildiği 120 durumun:
+\begin{itemize}
+  \item 116'sında $B$ aynı kalıyor;
+  \item 2'sinde $B$ 10'dan 5'e iniyor;
+  \item 2'si çözümsüz kalıyor (stres, $p = \%5$, $D = 50$, $f = 98$).
+\end{itemize}
+ML-DSA-44'ten Falcon'a geçiş noktaları aynı kalıyor (Şekil~\ref{fig:falcon-var}).
+
+\begin{table}[t]
+\centering
+\caption{Parça sayısı değişebilen ($f$, $B$) çiftlerinde sabit ve değişken uzunluklu Falcon (kayıp \%1--20).}
+\label{tab:falcon-var}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$f$ & $B$ & Parça: değişken / sabit & Enerji farkı (ort./en çok) & Başarı farkı (en kötü) \\
+\midrule
+50 & 20 & 26,01 / 27 & +\%1,89 / +\%2,95 & $-3{,}46$ puan \\
+98 & 1 & 7,60 / 8 & +\%1,23 / +\%2,66 & $-3{,}09$ puan \\
+98 & 10 & 10,01 / 11 & +\%3,01 / +\%5,55 & $-8{,}28$ puan \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Seçici ve sabit seçimler (RQ3)}
+
+Seçici, dört sabit seçimle ve analiz tabloları bilinerek yazılmış basit bir kuralla karşılaştırıldı
+(Tablo~\ref{tab:baseline}). Yalnızca çözümü olan durumlar sayıldı.
+
+\emph{Tasarruf}, iki yöntemin de uygulanabilir olduğu durumlarda seçicinin okuma başına enerjiyi ortalama ne
+kadar azalttığıdır. Deadline'ı tutmayan durumlara kararsız kuyruk ve teslim edilemeyen mesajlar da dahildir.
+
+\begin{table}[t]
+\centering
+\caption{Seçicinin sabit seçimlere ve kurala göre kazancı (çözümlü durumlar).}
+\label{tab:baseline}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{0.22\columnwidth}p{0.30\columnwidth}rrr@{}}
+\toprule
+Taban, RAM (durum) & Yöntem & Uygulanamaz & Tasarruf & Deadline bozan \\
+\midrule
+1, 64~KB (128) & hep ML-DSA-44 $B{=}1$ & 70 & \%85,3 & 70 \\
+ & hep Falcon $B{=}1$ & 22 & \%83,7 & 22 \\
+ & hep ML-DSA-44 $B{=}10$ & 82 & \%0,0 & 82 \\
+ & hep Falcon $B{=}5$ & 16 & \%43,1 & 16 \\
+ & kural & 25 & \%3,2 & 25 \\
+\midrule
+1, 16~KB (71) & hep ML-DSA-44 $B{=}1$ & 13 & \%85,2 & 13 \\
+ & hep ML-DSA-44 $B{=}10$ & 26 & \%0,0 & 26 \\
+ & kural & 6 & \%0,0 & 6 \\
+\midrule
+2, 64~KB (71) & hep ML-DSA-44 $B{=}1$ & 13 & \%85,1 & 13 \\
+ & hep ML-DSA-44 $B{=}10$ & 25 & \%0,0 & 25 \\
+ & kural & 5 & \%0,0 & 5 \\
+\midrule
+3, 64~KB (69) & dört sabit seçim & 69 & -- & -- \\
+ & kural & 11 & \%0,0 & 11 \\
+\bottomrule
+\end{tabular}
+\\[2pt]\footnotesize\raggedright
+Falcon sabit seçimleri 16~KB'de RAM'e, taban~2 ve 3'te güvenlik tabanına takılır. 128~KB sonuçları taban~1 ve
+2'de 64~KB ile aynıdır.
+\end{table}
+
+\textbf{Seçicinin kazancı iki türlüdür.}
+\begin{itemize}
+  \item $B = 1$'e göre kazanç enerjidir: yaklaşık \%85.
+  \item ML-DSA-44 $B = 10$'a göre enerji kazancı yoktur. Bu seçim uygulanabildiği her yerde zaten en iyisidir.
+        Ancak çözümü olan 128 durumun 82'sinde kısıtları bozar. Burada seçicinin kazancı, sistemi çalışır
+        tutmaktır.
+\end{itemize}
+
+Basit kural, geçerli olduğu yerde neredeyse seçici kadar iyidir. Buna karşılık taban~1, 64~KB'de 128 durumun
+25'inde kısıtları bozuyor. Kuralın eşikleri analiz tabloları bilinerek yazıldı; yani bu karşılaştırma kuralın
+lehinedir.
+
+\subsection{RAM'in etkisi (RQ4)}
+\label{sec:sonuc-ram}
+
+$B = 10$ ve $f = 98$ için imzalamada gereken RAM şöyledir:
+\begin{itemize}
+  \item Falcon: 42,0~KB;
+  \item ML-DSA-44: 46,5~KB; düşük bellekli sürümü 7,7~KB;
+  \item ML-DSA-65: 70,9~KB; düşük bellekli sürümü 10,1~KB.
+\end{itemize}
+RAM seçimi iki yolla etkiliyor:
+\begin{enumerate}
+  \item 16~KB'de Falcon sığmıyor. Taban~1'de 64~KB'ye göre 57 durum daha çözümsüz kalıyor. Kalan 71 durumda
+        düşük bellekli uygulama kullanılmak zorunda kalındığı için enerji ortalama \%34,7 artıyor.
+  \item Taban~3'te 128~KB, hızlı ML-DSA-65'i mümkün kılıyor ve enerjiyi ortalama \%32,4 azaltıyor. Taban~1 ve
+        2'de 64~KB'den fazlası hiçbir şey kazandırmıyor.
+\end{enumerate}
+
+\textbf{QEMU'da ölçülen bellek.} Ölçülen stack değerleri pqm4'ünkilerden en çok \%2,2 farklıdır
+(Tablo~\ref{tab:firmware}). Fark derleyici sürümünden gelebilir; ayrıca incelenmedi. Ölçülen stack'ler
+kullanılsa hiçbir (uygulama, $B$, $f$) için ``bütçeye sığar'' kararı değişmiyor.
+
+\begin{table}[t]
+\centering
+\caption{QEMU'da (\texttt{mps2-an386}) ölçülen bellek, byte. Fark: ölçülen $-$ pqm4. Statik RAM hepsinde 0.}
+\label{tab:firmware}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Uygulama & İşlem & Stack & pqm4 & Fark & Flash \\
+\midrule
+Falcon-padded m4f & imza & 41.904 & 41.952 & $-48$ & 40.640 \\
+ & doğrulama & 2.984 & 2.976 & $+8$ & 10.976 \\
+ML-DSA-44 m4f & imza & 44.816 & 44.816 & 0 & 25.036 \\
+ & doğrulama & 8.912 & 8.912 & 0 & 17.704 \\
+ML-DSA-44 m4fstack & imza & 4.912 & 5.020 & $-108$ & 25.076 \\
+ & doğrulama & 2.576 & 2.584 & $-8$ & 17.864 \\
+ML-DSA-65 m4fstack & imza & 6.448 & 6.556 & $-108$ & 24.624 \\
+ & doğrulama & 2.576 & 2.584 & $-8$ & 17.736 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Alıcı da kısıtlı bir cihaz olsaydı.} Bu durumda alıcıda gereken RAM, doğrulama stack'i, birleştirme
+tamponu ve gelen parçanın toplamıdır ($f = 98$). Değerler şöyledir ($B = 1$ / $B = 20$):
+\begin{itemize}
+  \item Falcon-padded-512 m4f: 3.794 / 4.403 byte;
+  \item ML-DSA-44 m4f: 11.479 / 12.087 byte;
+  \item ML-DSA-44 m4fstack: 5.143 / 5.751 byte;
+  \item ML-DSA-65 m4fstack: 6.033 / 6.642 byte.
+\end{itemize}
+Açık anahtar RAM'de tutulursa bu değerlere 897--1.952 byte eklenir.
+
+Doğrulama, 16~KB'de hiçbir seçimi engellemiyor; RAM kısıtı imzalamadan geliyor. Falcon, imzalamada en çok
+belleğe ihtiyaç duyan algoritmalardan biri, doğrulamada ise en az isteyenidir. Bu değerler aynı anda tek mesaj
+birleştiren bir alıcı içindir. Birden çok sensörden iç içe mesaj alan bir alıcı, her sensör için ayrı tampon
+tutmak zorundadır. Bu durumda büyük imzalar (ML-DSA) daha pahalı hâle gelir.
+
+\subsection{Uygun seçenek olmayan koşullar}
+
+2016 durumun 747'sinde bir seçim var, 1269'unda uygun seçenek yok. Kayıp \%15 ve üstündeyken hiçbir senaryoda
+uygun seçenek kalmıyor. Taban~1 ve 64~KB'de \%10 kayıpta yalnızca $f = 98$ ile çözüm var; stres senaryosunda o da
+yok.
+
+\textbf{Endüstriyel, yavaş ve çevre izleme.} Bu üç senaryoda çözümsüz koşullar aynıdır ve gecikmeden
+bağımsızdır (Tablo~\ref{tab:yok}). Şekil~\ref{fig:stability}, endüstriyel senaryoda her algoritmanın hangi $B$
+aralığında uygulanabilir olduğunu gösteriyor.
+
+\begin{table}[t]
+\centering
+\caption{Endüstriyel, yavaş ve çevre izlemede çözümsüz koşullar (56 koşul).}
+\label{tab:yok}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{0.18\columnwidth}p{0.36\columnwidth}rp{0.26\columnwidth}@{}}
+\toprule
+Taban, RAM & Çözümsüz koşullar & Sayı & Tek başına kaldırılsa çözüm açan kısıt \\
+\midrule
+1, $\ge$64~KB & $p = \%10$ (yalnız $f = 50$); \%15 ve \%20 & 20 & 20'sinde başarı \\
+1, 16~KB & $p = \%2$ (yalnız $f = 50$); \%5 ve üstü & 36 & 20 başarı, 16 RAM ya da başarı \\
+2 ve 3, $\ge$64~KB & 1, 16~KB ile aynı & 36 & 20 başarı, 16 güvenlik ya da başarı \\
+2 ve 3, 16~KB & 1, 16~KB ile aynı & 36 & 36'sında başarı \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig3_stability}
+\caption{Endüstriyel senaryoda ($T_s = 1$~s, $f = 98$) her algoritma için uygulanabilir $B$ aralığı. Koyu mavi:
+bütün kısıtları sağlayan $B$ aralığı. Açık mavi: kuyruk kararlı, ama başarı ya da deadline yetersiz. Gri: kararlı
+$B$ yok. SLH-DSA-SHA2-128s hiçbir koşulda kararlı değildir.}
+\label{fig:stability}
+\end{figure*}
+
+\textbf{Stres senaryosu.} Bu senaryoda çoğu zaman tek başına kaldırıldığında çözüm açan bir kısıt yoktur;
+birkaç kısıt birlikte engeller. Taban~1, $\ge$64~KB'de 56 koşulun 36'sı çözümsüzdür. Bunların 13'ünde tek
+başına açan kısıt yoktur. Çözümsüz koşullar şunlardır:
+\begin{itemize}
+  \item $p \ge \%10$'un hepsi (24);
+  \item $p = \%5$'te, $f = 98$ ve $D = 10$ dışındakiler (7);
+  \item $p = \%2$'de, $f = 50$ ve $D \ge 100$ ile $f = 98$ ve $D = 200$ (3);
+  \item $p = \%1$'de $D = 200$ (2).
+\end{itemize}
+
+\subsection{Karar ağacı: olumsuz bulgu (RQ3)}
+
+Seçimlerin sensörde ucuza yapılabilmesi için her güvenlik tabanına ayrı, derinliği 4 olan bir karar ağacı
+eğitildi. Ağaçların girdileri şunlardır: kayıp, gecikme, parça boyutu, okuma aralığı ve RAM.
+\begin{itemize}
+  \item Eğitim için senaryo başına 800, test için 400 rastgele koşul kullanıldı ($p$ \%0--20, $D$ 10--200~ms,
+        $f$ 50--98).
+  \item Eğitim türü, test kümesine bakılmadan, ayrı bir doğrulama kümesiyle seçildi.
+\end{itemize}
+Sonuçlar Tablo~\ref{tab:tree}'de, taban~1 ağacı Şekil~\ref{fig:tree}'dedir.
+
+\begin{table}[t]
+\centering
+\caption{Karar ağacı (derinlik 4) ve kural: çözümlü test koşullarında.}
+\label{tab:tree}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Taban & Yöntem & Doğruluk & Regret ort./en çok & Kısıt bozan & Yanlış ``yok'' \\
+\midrule
+1 & ağaç & \%76,7 & \%5,0 / \%139,6 & \%16,3 & \%0 \\
+1 & kural & \%51,7 & \%58,6 / \%361,2 & \%9,5 & \%0 \\
+2 & ağaç & \%76,6 & \%14,4 / \%94,6 & \%3,7 & \%4,8 \\
+2 & kural & \%80,0 & \%4,8 / \%89,5 & \%15,2 & \%0 \\
+3 & ağaç & \%86,5 & \%6,3 / \%142,1 & \%7,7 & \%0 \\
+3 & kural & \%77,1 & \%0,0 / \%0,0 & \%22,9 & \%0 \\
+\bottomrule
+\end{tabular}
+\\[2pt]\footnotesize\raggedright
+Regret, yalnızca seçilen çift uygulanabilirse hesaplanır. ``Yanlış yok'': çözüm varken ``seçenek yok'' demek.
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig6_tree}
+\caption{Taban~1 için eğitilen karar ağacı (derinlik 4). Girdiler: kayıp $p$, okuma aralığı $T_s$, parça boyutu $f$,
+gecikme $D$ ve RAM. Ağaç tablosu 61 byte'tır, ama çözümlü test koşullarının \%16,3'ünde kısıt bozan bir çift
+öneriyor.}
+\label{fig:tree}
+\end{figure*}
+
+Bulgular şunlardır:
+\begin{itemize}
+  \item \textbf{Bütün koşullardaki doğruluk yanıltıcıdır.} Taban~2'de doğruluk \%96,3 görünür. Ancak koşulların
+        \%88,3'ünde zaten seçenek yoktur; her zaman ``yok'' demek de \%88,3 doğruluk verir. Anlamlı olan,
+        çözümlü koşullardaki doğruluktur.
+  \item \textbf{Ağaç, öğretmeninin yerini tutmuyor.} Taban~1'de çözümlü koşulların yaklaşık altıda birinde
+        kısıt bozan bir çift öneriyor. Basit kurala üstünlüğü de her tabanda geçerli değil.
+  \item \textbf{Görülmemiş okuma aralığına genellemiyor.} Bir senaryo eğitimden çıkarılınca, o senaryodaki
+        doğruluk \%4,5 ile \%91,7 arasında kalıyor; çoğunda \%50'nin altında.
+  \item Taban~1 ve 3'te seçilen tür yalnızca çözümlü koşullarla eğitildi; bu ağaçlar ``seçenek yok'' diyemez.
+  \item \textbf{Boyut:} ağaç başına 61 byte tablo (15 düğüm $\times$ 3 byte + 16 yaprak). Cortex-M4 için derlenince
+        üç tabanın tabloları 221 byte, kodu 80 byte, statik RAM'i 0 tutuyor.
+\end{itemize}
+
+Bu sonuç olumsuz bir bulgu olarak raporlanıyor: küçük ağaç, öğrendiği seçicinin yerini tutmuyor. Bir
+sonraki alt bölüm, ağaca gerek de olmadığını gösteriyor, çünkü analitik model doğrudan sensörde
+çalıştırılabiliyor.
+
+\subsection{Analitik seçicinin sensörde maliyeti (RQ3)}
+\label{sec:sonuc-onboard}
+
+Seçici, tek duyarlıklı float kullanan C koduna çevrildi. Bu kodda üstel ve logaritma fonksiyonlarına gerek
+yoktur, çünkü $(1-p)^{n+1}$ bir tam sayı kuvvetidir.
+
+\textbf{Doğruluk.} C sürümü bilgisayarda derlendi ve 2016 durumun hepsinde Python seçicisiyle karşılaştırıldı.
+Monte Carlo örnek sayısına göre sonuçlar şöyledir:
+\begin{itemize}
+  \item $20 \times 5000$ (Python'daki): 2016/2016 aynı seçim.
+  \item $4 \times 2500$: 2016/2016.
+  \item $2 \times 1000$: 1992/2016.
+\end{itemize}
+Deadline hesaplanan aday sayısı ortalama 1,59, en çok 10'dur. 1182 durumda deadline hiç hesaplanmıyor; bunların
+çoğu hiçbir adayın başarı kısıtını geçmediği, uygun seçeneksiz durumlardır.
+
+\textbf{Maliyet.} Kod Cortex-M4 için derlendi (\texttt{-O3}, sert FPU) ve QEMU'da komut sayısı ölçüldü
+(Tablo~\ref{tab:onboard}). Karşılaştırma için tek imzalamanın maliyeti: ML-DSA-44 m4f 3,94~M cycle,
+Falcon-padded-512 22,5~M cycle \cite{pqm4}.
+
+\begin{table}[t]
+\centering
+\caption{Analitik seçicinin Cortex-M4 maliyeti (QEMU komut sayısı; CPI 1--2 varsayımı).}
+\label{tab:onboard}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}p{0.27\columnwidth}lrrr@{}}
+\toprule
+Durum & Örnek & Komut & Enerji & ML-DSA-44 imzaya göre \\
+\midrule
+Yalnız analitik (30 aday + sıralama) & -- & 7.080--8.640 & 5,6--13,6~µJ & \%0,2--0,4 \\
+\midrule
+Tipik\textsuperscript{a} (4 aday MC) & $20{\times}5000$ & 14,6~M & 11,5--23,0~mJ & 3,7--7,4 kat \\
+ & $4{\times}2500$ & 1,47~M & 1,2--2,3~mJ & \%37--75 \\
+ & $2{\times}1000$ & 0,30~M & 0,24--0,47~mJ & \%8--15 \\
+\midrule
+En kötü\textsuperscript{b} (10 aday MC) & $20{\times}5000$ & 38,9~M & 31--61~mJ & 9,9--19,8 kat \\
+ & $4{\times}2500$ & 3,90~M & 3,1--6,1~mJ & 1,0--2,0 kat \\
+ & $2{\times}1000$ & 0,79~M & 0,6--1,2~mJ & \%20--40 \\
+\bottomrule
+\end{tabular}
+\\[2pt]\footnotesize\raggedright
+\textsuperscript{a}\,Endüstriyel, $p = \%1$, $D = 50$, $f = 98$, taban~1, 64~KB.
+\textsuperscript{b}\,Stres, $p = \%1$, $D = 10$, $f = 50$, taban~2, 128~KB; seçenek yok.
+\end{table}
+
+Ölçümlerden çıkan sonuçlar:
+\begin{itemize}
+  \item Analitik kısım aday başına yaklaşık 240--290 komut tutuyor. Monte Carlo örneği başına yaklaşık
+        37--39 komut tutuyor.
+  \item \textbf{Maliyetin neredeyse tamamı deadline kontrolünden geliyor.} Python'daki 100.000 örnekle sensörde
+        çalıştırmak pahalıdır: bir imzalamanın birkaç katı. 10.000 örnek ($4 \times 2500$) aynı seçimleri
+        veriyor ve tipik durumda bir ML-DSA-44 imzalamasından ucuz.
+  \item \textbf{Bellek:} kod 2.021 byte flash, aday tablosu 3.000 byte statik RAM ve yaklaşık 168 byte stack
+        kullanıyor. Bu, karar ağacının tablolarından (221 byte) büyük, ama 16~KB'lik cihaza bile sığıyor.
+  \item Seçim her mesajda değil, yuvarlanmış tahmin (kayıp 0,25 puan, gecikme 10~ms) değiştiğinde yeniden
+        hesaplanıyor. Ağsız benzetimde bu, saldırısız durumda kararların \%15'inde, saldırı altında
+        \%28--46'sında oluyor. Saldırısız durumda ve $4 \times 2500$ örnekle mesaj başına ortalama ek yük
+        yaklaşık 0,22--0,44~M cycle. Bu, bir ML-DSA-44 imzalamasının \%6--11'idir.
+\end{itemize}
