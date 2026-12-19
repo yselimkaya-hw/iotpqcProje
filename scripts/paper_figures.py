@@ -6,6 +6,8 @@ Kullanım: .venv/bin/python scripts/paper_figures.py
 Enerji karşılaştırmasını burada çizer. Diğer şekilleri kendi scriptlerinin çıktısından kopyalar;
 önce select_report, analyze_model, analyze_queue (grid ve runs_long), analyze_repeats ve compare_falcon
 hem tr hem en için çalıştırılmış olmalıdır.
+
+Türkçe şekillerin 300 dpi PNG kopyaları results/figures/paper/png/ altında toplanır (Word raporu için).
 """
 
 import shutil
@@ -129,7 +131,14 @@ def main() -> None:
         draw_energy(lines, bars, target / "fig4_energy.pdf", TEXT[lang])
         for name, original in COPIES.items():
             shutil.copyfile(source / f"{original}.pdf", target / f"{name}.pdf")
+            shutil.copyfile(source / f"{original}.png", target / f"{name}.png")
         print(f"{target}: {len(list(target.glob('*.pdf')))} şekil")
+    # Word raporunun kullandığı PNG'ler: Türkçe şekillerin hepsi (fig6, train_tree'den gelir)
+    png = FIGURES / "paper" / "png"
+    png.mkdir(exist_ok=True)
+    for path in (FIGURES / "paper" / "tr").glob("*.png"):
+        shutil.copyfile(path, png / path.name)
+    print(f"{png}: {len(list(png.glob('*.png')))} PNG")
 
 
 if __name__ == "__main__":

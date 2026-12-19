@@ -374,11 +374,29 @@ ayrı bir dosyadır. Şekiller `results/figures/paper/tr/` klasöründen gelir. 
 
 Jüri soruları `report/juri_sorulari.md` dosyasındadır.
 
-Derlemek için texlive gerekir: pdflatex, bibtex, IEEEtran ve babel-turkish paketleri.
+**Word ve ODT sürümü** (sudo gerekmez): `report/rapor.docx` ve `report/rapor.odt` LaTeX kaynağından tek komutla
+üretilir. Pandoc `.venv` içindeki `pypandoc_binary` paketinden gelir. ODT ve kontrol PDF'i için LibreOffice
+gerekir.
 
 ```bash
-cd report && make
+.venv/bin/pip install pypandoc_binary     # bir kez
+scripts/build_docx.sh
 ```
+
+Script şu işleri yapar:
+- `scripts/report_docx.py`: bölüm, şekil, tablo ve denklem numaralarını düz metne çevirir.
+- pandoc: denklemleri Word'ün düzenlenebilir formüllerine (OMML) çevirir. Atıfları `references.bib` ve
+  `report/ieee.csl` ile oluşturur; bu stile yalnızca not alanı eklendi.
+- `scripts/docx_filter.lua`: `[DOĞRULA]` ve `[KAYNAK]` işaretlerine sarı vurgu verir.
+- `scripts/lo_export.py`: içindekileri güncelleyip ODT'ye ve PDF'e çevirir. ODT'de formüller LibreOffice
+  Math nesnesidir.
+- `scripts/check_docx.py`: şekil, formül, alt yazı, kaynakça ve kırık atıf sayılarını LaTeX'le karşılaştırır.
+
+Biçim: Times New Roman 12 pt, 1,5 satır aralığı, 2,5 cm kenar boşluğu, başlıklar Heading 1/2/3 stilinde. Bölümün
+şablonu `report/sablon.docx` adıyla konursa script onu kullanır. Şekiller `results/figures/paper/png/` altındaki
+300 dpi PNG'lerdir (`scripts/paper_figures.py` üretir).
+
+PDF'i LaTeX'ten derlemek için texlive gerekir (pdflatex, bibtex, IEEEtran, babel-turkish): `cd report && make`.
 
 ## Testler (sudo gerekmez)
 

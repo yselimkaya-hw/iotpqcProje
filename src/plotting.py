@@ -23,7 +23,12 @@ plt.rcParams.update({
 })
 
 
+PNG_DPI = 300   # Word/ODT raporu için aynı şeklin raster kopyası
+
+
 def save(fig, path) -> None:
+    """Şekli PDF olarak, yanına da aynı adla 300 dpi PNG olarak kaydeder."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path)
+    fig.savefig(path.with_suffix(".png"), dpi=PNG_DPI)
     plt.close(fig)

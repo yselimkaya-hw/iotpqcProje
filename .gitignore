@@ -29,3 +29,4 @@ report/*.bbl
 report/*.blg
 report/*.log
 report/*.out
+report/build/

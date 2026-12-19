@@ -25,7 +25,7 @@ from matplotlib.lines import Line2D  # noqa: E402
 
 from src import experiment, grid, metrics, stats  # noqa: E402
 from src.model.analytic import Costs, predict  # noqa: E402
-from src.plotting import INK, MUTED, plt  # noqa: E402
+from src.plotting import INK, MUTED, plt, save  # noqa: E402
 
 MIN_DELIVERED = 10   # bundan az teslim varsa ortalama gecikme güvenilmez (içi boş işaretçi)
 
@@ -218,8 +218,7 @@ def panels(g, costs, path, t, row_values, row_label, select, curve, ylabel, heig
     fig.supxlabel(t["loss"], fontsize=8)
     fig.supylabel(ylabel, fontsize=8)
     legend(fig, t, few)
-    fig.savefig(path)
-    plt.close(fig)
+    save(fig, path)
 
 
 def scatter(rows, path, t) -> None:
@@ -240,8 +239,7 @@ def scatter(rows, path, t) -> None:
                xlabel=t["predicted"])
     axes[0].set_ylabel(t["observed"])
     axes[0].legend(frameon=False, loc="upper left")
-    fig.savefig(path)
-    plt.close(fig)
+    save(fig, path)
 
 
 def draw_all(g, rows, costs, out: Path, lang: str) -> None:
