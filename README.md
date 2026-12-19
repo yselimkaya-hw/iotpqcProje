@@ -365,6 +365,21 @@ for w in 0 1 2 3; do sudo NET_SUFFIX=-w$w scripts/net_down.sh; done
 - `results/downgrade_vs_simulation_<mod>.csv`: ölçüm ile benzetim yan yana. Ölçüm, benzetim
   ortalamasından 2 standart sapmadan fazla saparsa `fark` sütununda işaretlenir.
 
+## 10. Rapor taslağı
+
+`report/` altında IEEE dergi şablonunda (IEEEtran) bir Türkçe taslak var. Her bölüm `report/sections/` altında
+ayrı bir dosyadır. Şekiller `results/figures/paper/tr/` klasöründen gelir. Metinde iki tür işaret bulunur:
+- `[DOĞRULA]`: kontrol edilmesi gereken bilgi.
+- `[KAYNAK: konu]`: eklenmesi gereken kaynak.
+
+Jüri soruları `report/juri_sorulari.md` dosyasındadır.
+
+Derlemek için texlive gerekir: pdflatex, bibtex, IEEEtran ve babel-turkish paketleri.
+
+```bash
+cd report && make
+```
+
 ## Testler (sudo gerekmez)
 
 ```bash
