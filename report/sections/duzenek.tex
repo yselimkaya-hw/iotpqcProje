@@ -57,6 +57,21 @@ alıcıda geçersiz çıkan imza olmadı.
         0,34~ms) bu, M4 süresine eşittir. Böylece kuyruk gerçekçi biçimde oluştu.
 \end{itemize}
 
+\textbf{Neden PC süresiyle doğrulanan model M4 süresiyle kullanılabilir?} İmzalama süresi modelde servis
+süresine eklenen bir terimdir (Denklem~(\ref{eq:S})): deneme sayısını, başarı olasılığını ya da parça sayısını
+değiştirmez, yalnızca her mesajın servis süresini sabit bir miktar uzatır. Bu terimin M4 değeriyle de doğru
+çalıştığı, sensörün M4 süresi kadar bekletildiği deneylerde ayrıca kontrol edildi:
+\begin{itemize}
+  \item uzun kuyruk koşularında, kararlı duruma ulaşan 72 koşuda toplam gecikme için Lindley $R^2 = 0{,}947$;
+  \item 1~s doğrulamasında, kararlı duruma ulaşan 24 koşuda Lindley $R^2 = 0{,}964$;
+  \item uyarlamalı demo ve downgrade deneyinde, M4 süresini kullanan ağsız benzetim gerçek ağdaki ölçümle
+        uyuştu (Bölüm~\ref{sec:guvenlik}).
+\end{itemize}
+Bir istisna, $\rho \approx 0{,}98$'deki tekrar deneyidir: dağılım uyumlu çıktı, ama ortalama bekleme modelden
+yüksek kaldı (Bölüm~\ref{sec:sonuclar}). Ancak aynı seed'ler için koşudan önce hesaplanan tahmin (5991~ms)
+ölçüme (6100~ms) yakın çıktı. Yani fark imzalama teriminden değil, $\rho$ 1'e çok yakınken kısa koşuların
+oynaklığından kaynaklanıyor.
+
 \subsection{Ölçüm kampanyaları}
 
 Tablo~\ref{tab:kampanyalar}'da yedi kampanya listelenmiştir. Toplam 2256 koşu ve 226.500 mesaj ölçüldü.

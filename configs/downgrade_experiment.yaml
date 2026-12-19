@@ -18,3 +18,11 @@ protocol:
 
 # Ağsız ön benzetimle karşılaştırma: her koşul için bu kadar seed (scripts/simulate_adaptive.py)
 simulation_runs: 20
+
+# Tekrarlı ölçüm (--repeat): seçilen matris koşulları, her biri bu seed'lerle ayrı ayrı koşulur.
+# netns'te darbeli saldırının taban 1'deki etkisi loopback'ten ve benzetimden düşük çıktı (tek koşu);
+# farkın rastlantı mı olduğunu görmek için. Seed'ler ana deneyin ve benzetimin seed'leriyle çakışmaz.
+repeat:
+  attack: [darbeli]
+  floor: [1]
+  seeds: [7101, 7102, 7103, 7104, 7105]

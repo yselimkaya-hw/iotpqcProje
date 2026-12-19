@@ -52,3 +52,13 @@ def test_write_csv_union_of_columns(tmp_path):
     path = tmp_path / "x.csv"
     D.write_csv(path, [{"a": 1}, {"a": 2, "b": 3}])
     assert path.read_text().splitlines() == ["a,b", "1,", "2,3"]
+
+
+def test_repeat_conditions_cover_cap_and_hysteresis_with_each_seed():
+    exp = experiment_config()
+    r = D.repeat_conditions(exp)
+    assert len(r) == len(exp["matrix"]["cap_multiple"]) * len(exp["matrix"]["hysteresis"]) * len(exp["repeat"]["seeds"])
+    assert {c["attack"] for c in r} == {"darbeli"} and {c["floor"] for c in r} == {1}
+    assert len({c["id"] for c in r}) == len(r)
+    main_seeds = {c["seed"] for c in D.conditions(exp)}
+    assert not main_seeds & {c["seed"] for c in r}          # ana deneyin seed'leriyle çakışmaz

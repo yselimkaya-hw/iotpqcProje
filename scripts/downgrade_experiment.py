@@ -7,6 +7,7 @@ Kullanım:
   sudo .venv/bin/python scripts/downgrade_experiment.py --mode netns --net-suffixes=-w0,-w1,-w2,-w3
       (önce her ek için: sudo NET_SUFFIX=-w0 scripts/net_up.sh ...)
   .venv/bin/python scripts/downgrade_experiment.py --report-only      # yalnızca tabloları yeniden üret
+  ... --repeat                                                          # tekrarlı ölçüm (config: repeat)
 
 Ayarlar: configs/downgrade_experiment.yaml (matris), configs/demo.yaml (bileşenler, zaman çizelgesi).
 Her koşu 60 s saldırısız + 120 s saldırı + 120 s dönüş. Tamamlanmış koşular (ozet.json var) atlanır,
@@ -22,6 +23,10 @@ Karşılaştırma: aynı ayarlarla ağsız ön benzetim (scripts/simulate_adapti
 
 Çıktılar: results/downgrade_experiment_<mod>.csv, results/downgrade_vs_simulation_<mod>.csv,
 ham koşular results/downgrade_<mod>/<koşul>/ (git'e girmez).
+
+Tekrarlı ölçüm (--repeat): config'teki "repeat" koşulları x seed'ler. Çıktılar:
+results/downgrade_repeat_<mod>.csv (koşu başına), results/downgrade_repeat_comparison.csv (koşul başına
+netns / loopback / benzetim, ortalama ve standart sapma), ham koşular results/downgrade_<mod>_tekrar/.
 """
 
 import argparse
@@ -68,6 +73,54 @@ def conditions(exp: dict) -> list[dict]:
         c["id"] = (f"{c['attack']}_taban{c['floor']}_sinir{c['cap_multiple'] or 'yok'}_"
                    f"hist{'acik' if c['hysteresis'] else 'kapali'}" + (f"_tampon{c['buffers']}" if c["buffers"] else ""))
     return out
+
+
+def repeat_conditions(exp: dict) -> list[dict]:
+    """Tekrarlı ölçüm: "repeat" bloğundaki saldırı ve tabanlar için matrisin bütün sınır x histerezis
+    bileşimleri, her seed ile ayrı koşu. Kimlik: ana deneydeki kimlik + _s<seed>."""
+    r = exp["repeat"]
+    base = [c for c in conditions(exp)
+            if c["buffers"] is None and c["attack"] in r["attack"] and c["floor"] in r["floor"]]
+    return [{**c, "seed": s, "id": f"{c['id']}_s{s}", "condition": c["id"]} for c in base for s in r["seeds"]]
+
+
+def mean_sd(values: list[float]) -> tuple[float, float]:
+    return statistics.fmean(values), (statistics.stdev(values) if len(values) > 1 else 0.0)
+
+
+def repeat_report(cfg: dict, exp: dict) -> list[dict]:
+    """Koşul başına netns, loopback (tekrarlar) ve benzetim; ortalama ± standart sapma. Ana deneydeki
+    tek koşunun değeri de yanına yazılır."""
+    runs = {}
+    for mode in ("netns", "loopback"):
+        path = ROOT / "results" / f"downgrade_repeat_{mode}.csv"
+        if path.exists():
+            runs[mode] = list(csv.DictReader(open(path)))
+    single = {}
+    for mode in ("netns", "loopback"):
+        path = ROOT / "results" / f"downgrade_experiment_{mode}.csv"
+        if path.exists():
+            single[mode] = {r["id"]: r for r in csv.DictReader(open(path))}
+    base = sorted({c["condition"] for c in repeat_conditions(exp)})
+    matrix = [c for c in conditions(exp) if c["id"] in base]
+    simulated = simulate(cfg, exp, matrix)
+    rows = []
+    for cond in base:
+        row = {"condition": cond}
+        for k in METRICS:
+            for mode, mine in runs.items():
+                values = [float(r[k]) for r in mine if r["condition"] == cond and r[k] not in ("", None)]
+                if values:
+                    m, sd = mean_sd(values)
+                    row[f"{k}_{mode}_n"] = len(values)
+                    row[f"{k}_{mode}"], row[f"{k}_{mode}_sd"] = round(m, 2), round(sd, 2)
+            for mode, table in single.items():
+                if cond in table and table[cond].get(k):
+                    row[f"{k}_{mode}_tek_kosu"] = float(table[cond][k])
+            m, sd = simulated[cond][k]
+            row[f"{k}_benzetim"], row[f"{k}_benzetim_sd"] = round(m, 2), round(sd, 2)
+        rows.append(row)
+    return rows
 
 
 def run_all(todo: list[dict], out_dir: Path, mode: str, slots: list) -> None:
@@ -163,11 +216,12 @@ def main() -> None:
     parser.add_argument("--net-suffixes", default="", help="netns: virgülle ayrılmış ekler, işçi başına bir çift")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--report-only", action="store_true")
+    parser.add_argument("--repeat", action="store_true", help="tekrarlı ölçüm (config: repeat)")
     args = parser.parse_args()
     exp = yaml.safe_load(CONFIG.read_text())
     cfg = demo.load_config()
-    out_dir = ROOT / "results" / f"downgrade_{args.mode}"
-    all_conditions = conditions(exp)
+    out_dir = ROOT / "results" / f"downgrade_{args.mode}{'_tekrar' if args.repeat else ''}"
+    all_conditions = repeat_conditions(exp) if args.repeat else conditions(exp)
     todo = [c for c in all_conditions if not (out_dir / c["id"] / "ozet.json").exists()]
 
     if args.mode == "netns":
@@ -190,7 +244,23 @@ def main() -> None:
     for c in all_conditions:
         path = out_dir / c["id"] / "ozet.json"
         if path.exists():
-            measured.append({"id": c["id"], **json.loads(path.read_text())})
+            extra = {"condition": c["condition"]} if args.repeat else {}
+            measured.append({"id": c["id"], **extra, **json.loads(path.read_text())})
+    if args.repeat:
+        if measured:
+            write_csv(ROOT / "results" / f"downgrade_repeat_{args.mode}.csv", measured)
+        print("Benzetim (ağsız, aynı ayarlar) hesaplanıyor...")
+        rows = repeat_report(cfg, exp)
+        write_csv(ROOT / "results" / "downgrade_repeat_comparison.csv", rows)
+        for r in rows:
+            print(r["condition"])
+            for k in METRICS:
+                cells = [f"{mode} {r[f'{k}_{mode}']}±{r[f'{k}_{mode}_sd']} (n={r[f'{k}_{mode}_n']})"
+                         for mode in ("netns", "loopback") if f"{k}_{mode}" in r]
+                print(f"  {k:<16}" + "  ".join(cells) + f"  benzetim {r[f'{k}_benzetim']}±{r[f'{k}_benzetim_sd']}")
+        if args.mode == "netns":
+            runner.give_back(out_dir)
+        return
     write_csv(ROOT / "results" / f"downgrade_experiment_{args.mode}.csv", measured)
     print("Benzetim (ağsız, aynı ayarlar) hesaplanıyor...")
     matrix = [c for c in all_conditions if c["buffers"] is None and c["attack"] in exp["matrix"]["attack"]]
