@@ -45,8 +45,19 @@ build/$(1)/%.elf: main.c start.c start.h link.ld build/libc.o $$(OBJ_$(1))
 endef
 $(foreach s,$(SCHEMES),$(eval $(call SCHEME,$(s))))
 
+# Analitik seçicinin komut sayısı (scripts/onboard_model.py). model_data.h ve onboard_cases.h o
+# script tarafından yazılır. -fstack-usage: fonksiyon başına stack (build/onboard/*.su).
+SELECTOR := ../selector
+build/onboard/model.o: $(SELECTOR)/model.c $(SELECTOR)/model.h $(SELECTOR)/model_data.h
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -fstack-usage -I$(SELECTOR) -c $< -o $@
+build/onboard/onboard.elf: onboard.c onboard_cases.h start.c start.h link.ld build/libc.o build/onboard/model.o
+	$(CC) $(CFLAGS) -I$(SELECTOR) onboard.c start.c build/onboard/model.o build/libc.o -lgcc \
+		$(LDFLAGS) -Wl,-Map=build/onboard/onboard.map -o $@
+onboard: build/onboard/onboard.elf
+
 clean:
 	rm -rf build
 
-.PHONY: all clean
+.PHONY: all clean onboard
 .SECONDARY:

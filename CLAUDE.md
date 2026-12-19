@@ -13,8 +13,10 @@ doğruluyor ve ACK gönderiyor.
 2. Analitik model: n = ceil((B*d + s)/f), q = (1-p)^(n+1), beklenen deneme = 1/q.
    Bu model ölçümleri ne kadar iyi açıklıyor?
 3. Analitik model tabanlı (algoritma, B) seçici, sabit seçimlere ve elle yazılmış basit bir
-   kurala göre ne kazandırıyor? Onun seçimlerini öğrenen küçük bir karar ağacı (derinlik <= 4),
-   görülmemiş koşullarda ona ne kadar yaklaşıyor ve sensörde kaç byte tutuyor?
+   kurala göre ne kazandırıyor? Bu seçici sensörde doğrudan çalıştırılabilir mi: bütün adaylar
+   için optimumu hesaplamak kaç işlem, Cortex-M4'te kaç cycle ve kaç µJ tutar, pqm4 imzalama
+   maliyetine göre ne kadardır? (Seçimleri öğrenen küçük karar ağacı denendi; olumsuz bulgu
+   olarak raporlanır.)
 4. Cihaz RAM'i (doğrulama stack'i + birleştirme tamponu) seçimi nasıl kısıtlıyor?
 5. Adaptif seçici, kayıp enjekte eden bir saldırgana karşı (downgrade) nasıl korunur?
 

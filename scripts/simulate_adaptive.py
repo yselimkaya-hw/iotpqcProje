@@ -83,9 +83,15 @@ def nominal_energy_uj(floor: int) -> float:
     return best.objective("enerji")
 
 
+def rounded(loss_pct: float, delay_ms: float) -> tuple[float, int]:
+    """Koşulu yuvarlar: kayıp 0,25 puan, gecikme 10 ms. Tahmin zaten bundan hassas değil."""
+    return min(100.0, round(4 * loss_pct) / 4), 10 * round(delay_ms / 10)
+
+
 def evaluate(loss_pct: float, delay_ms: float):
-    """Koşulu yuvarlar: tahmin zaten bundan hassas değil ve aynı hesap tekrarlanmaz."""
-    return options(min(100.0, round(4 * loss_pct) / 4), 10 * round(delay_ms / 10))
+    """Yuvarlanmış koşulun adayları. Sensör de aynısını yapar: yuvarlanmış tahmin değişmedikçe
+    seçimi yeniden hesaplamaz (simulate'teki 'recomputations' sayacı)."""
+    return options(*rounded(loss_pct, delay_ms))
 
 
 def link(attack: dict, now_s: float) -> tuple[float, float]:
@@ -110,6 +116,7 @@ def simulate(attack: dict, policy, seed: int) -> tuple[dict, list[dict]]:
         fixed = next(c for c in evaluate(0, CFG["delay_ms"]) if (c.impl, c.batch) == (impl, policy[1]))
     loss, rtt = LossEstimator(CFG["estimator"]["window_attempts"]), RttEstimator(CFG["estimator"]["rtt_gain"])
     waiting, log = [], []           # waiting: sonucu henüz bilinmeyen mesajlar
+    recomputations, last_key = 0, None   # seçimin yeniden hesaplandığı karar sayısı
     batch_start, free = 0.0, 0.0    # ms
     while batch_start < 1000 * CFG["duration_s"]:
         # Karar batch başlarken verilir ve yalnızca o ana kadar bitmiş mesajları bilir.
@@ -120,8 +127,11 @@ def simulate(attack: dict, policy, seed: int) -> tuple[dict, list[dict]]:
             waiting.remove(m)
         estimate = loss.loss_pct()
         if adaptive:
-            c = chooser.decide(0.0 if estimate is None else estimate,
-                               CFG["delay_ms"] if rtt.delay is None else rtt.delay)
+            seen = (0.0 if estimate is None else estimate,
+                    CFG["delay_ms"] if rtt.delay is None else rtt.delay)
+            recomputations += rounded(*seen) != last_key
+            last_key = rounded(*seen)
+            c = chooser.decide(*seen)
         else:
             c = fixed
         max_attempts = (chooser.max_attempts if adaptive else None) or SETTINGS.link["max_attempts"]
@@ -165,6 +175,7 @@ def simulate(attack: dict, policy, seed: int) -> tuple[dict, list[dict]]:
             "lost_pct": 100 * sum(m["batch"] for m in during if not m["delivered"]) / readings,
             "category1_pct": 100 * sum(m["batch"] for m in during if m["category"] < 2) / readings,
             "changes": sum(a != b for a, b in zip(keys, keys[1:])),
+            "decisions": len(log), "recomputations": recomputations,
             "recovery_s": last_other - end}, log
 
 

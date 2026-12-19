@@ -1,0 +1,19 @@
+# Analitik seçicinin sensörde çalıştırılması (araştırma sorusu 3): scripts/onboard_model.py
+
+# Deadline için Monte Carlo örneği: [bağımsız koşu, koşu başına mesaj]. İlki Python seçicisininki.
+samples: [[20, 5000], [4, 2500], [2, 1000]]
+
+# QEMU'da ölçülecek durumlar. "en_kotu", 2016 durum içinde en çok Monte Carlo gerektirenlerden ilkidir
+# (script bulur). Diğerleri elle seçildi: demo koşulu ve uygun seçeneğin olmadığı bir koşul.
+cases:
+  tipik: {scenario: endustriyel, loss_pct: 1, delay_ms: 50, fragment_bytes: 98, nist_floor: 1, ram_kb: 64}
+  secenek_yok: {scenario: endustriyel, loss_pct: 10, delay_ms: 50, fragment_bytes: 98, nist_floor: 2, ram_kb: 64}
+
+calibration_iterations: 1000000   # 2 komutluk döngü
+
+# Komut başına cycle (CPI). Cortex-M4'te çoğu komut 1 cycle; yükleme 2, alınan dal 2-4, VDIV 14 cycle.
+# Ölçülmedi: aralık olarak verilir. pqm4 cycle'ları gibi flash beklemesiz (0 wait state) varsayılır.
+cpi: [1.0, 2.0]
+
+# Kıyas: tek imzalamanın pqm4 cycle'ı (configs/device.yaml)
+compare: [[ML-DSA-44, m4f], [ML-DSA-44, m4fstack], [Falcon-padded-512, m4f]]

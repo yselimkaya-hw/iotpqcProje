@@ -281,7 +281,7 @@ Stres, taban 1, ≥ 64 KB'de çözümsüz koşullar: p ≥ %10'un hepsi (24); p 
 |---|---|
 | 1. Parametrelerin gecikme ve başarıya etkisi | Tamam |
 | 2. Analitik modelin doğruluğu | Tamam |
-| 3. Model tabanlı seçici sabit seçimlere göre ne kazandırıyor, küçük bir ağaç ona ne kadar yaklaşıyor? | Tamam (bölüm 7) |
+| 3. Model tabanlı seçici sabit seçimlere göre ne kazandırıyor, sensörde çalıştırılabilir mi? | Tamam (bölüm 7). Karar ağacı olumsuz bulgu; model sensörde çalışıyor, süresi QEMU komut sayısından tahmin (gerçek kart yok) |
 | 4. RAM'in etkisi | Tamam: imzalama bölüm 1'de, doğrulama ve birleştirme bölüm 8'de. Stack QEMU'da ölçüldü; gerçek kart yok |
 | 5. Downgrade saldırısına karşı koruma | Tasarım ve ağsız ön benzetim var (`docs/demo_downgrade_plan.md`); ağ deneyi yapılmadı |
 
@@ -304,7 +304,7 @@ Stres, taban 1, ≥ 64 KB'de çözümsüz koşullar: p ≥ %10'un hepsi (24); p 
 
 Scriptler `--lang tr` ve `--lang en` ile çalıştırıldıktan sonra `scripts/paper_figures.py` şekilleri toplar.
 
-## 7. Araştırma sorusu 3: sabit seçimler, basit kural ve karar ağacı
+## 7. Araştırma sorusu 3: sabit seçimler, kural, karar ağacı (olumsuz bulgu) ve modelin sensörde çalıştırılması
 
 Analiz dondurulduktan sonra eklendi (18 Aralık 2026). Bütün sayılar modeldendir, ağda ölçülmemiştir.
 
@@ -339,7 +339,7 @@ kuyruk ve teslim edilemeyen mesajlar da dahildir. 128 KB sonuçları taban 1 ve 
 
 Dayanak: `results/baseline_summary.csv`, `results/baseline_cases.csv`, `configs/baselines.yaml`.
 
-### 7b. Karar ağacı (derinlik 4)
+### 7b. Karar ağacı (derinlik 4): olumsuz bulgu
 
 Her güvenlik tabanı için ayrı ağaç. Girdiler: kayıp, gecikme, parça boyutu, okuma aralığı, RAM. Eğitim
 senaryo başına 800, test 400 rastgele koşul (p %0-20, D 10-200 ms, f 50-98). Eğitim türü test kümesine
@@ -367,10 +367,58 @@ Regret yalnızca seçilen çift uygulanabilirse hesaplanır; kısıt bozan seçi
 - **Boyut:** ağaç başına 61 byte tablo (15 düğüm x 3 byte + 16 yaprak). Cortex-M4 için derlenince üç tabanın
   tabloları 221 byte, kod 80 byte, statik RAM 0.
 
-Sonuç: ML'in değeri daha iyi seçim değil, kuyruk benzetimi yapmadan yaklaşık seçim yapabilmek. Sensörde
-kullanılırsa çalışma anında bir başarı kontrolüyle desteklenmelidir.
+**Sonuç (olumsuz bulgu):** küçük ağaç, öğrendiği seçicinin yerini tutmuyor. Çözümlü koşulların %13-23'ünde yanlış
+seçiyor, taban 1'de altıda birinde kısıt bozan bir çift öneriyor, görülmemiş okuma aralığına genellemiyor ve basit
+kurala her tabanda üstün değil. Bölüm 7c, ağaca gerek olmadığını da gösteriyor: analitik modelin kendisi sensörde
+çalıştırılabiliyor.
 
 Dayanak: `fig6_tree.pdf`, `results/tree_evaluation.csv`, `configs/ml.yaml`, `firmware/selector/`.
+
+### 7c. Analitik seçicinin sensörde çalıştırılması
+
+Seçici C'ye çevrildi (`firmware/selector/model.c`, tek duyarlıklı float). exp ve log gerekmez: (1-p)^(n+1) tam sayı
+kuvvetidir. Adaylar enerjiye göre sıralanır; tek pahalı adım olan deadline kontrolü (Lindley + Monte Carlo) en ucuz
+adaydan başlayarak yalnızca diğer kısıtları sağlayanlara, ilk uygun aday bulunana kadar yapılır. Sonuç, hepsini
+hesaplayıp en ucuzunu almakla aynıdır.
+
+**Doğruluk.** Bilgisayarda derlenip 2016 durumun hepsinde Python seçicisiyle karşılaştırıldı:
+
+| Monte Carlo örneği (koşu x mesaj) | Aynı seçim | Deadline hesaplanan aday, ort. / en çok |
+|---|---|---|
+| 20 x 5000 (Python'daki) | 2016/2016 | 1,59 / 10 |
+| 4 x 2500 | **2016/2016** | 1,59 / 10 |
+| 2 x 1000 | 1992/2016 | 1,61 / 10 |
+
+1182 durumda deadline hiç hesaplanmıyor (çoğu uygun seçenek olmayan durum: hiçbir aday başarı kısıtını geçmiyor).
+
+**Maliyet.** Cortex-M4 için derlendi (`-O3`, sert FPU), QEMU'da komut sayısı ölçüldü: `-icount shift=0` ile sanal
+saat her komutta 1 ns ilerler; zamanlayıcı tick'i başına 40,000 komut, bilinen bir döngüyle doğrulandı. Komut
+sayısı cycle değildir: Cortex-M4'te CPI 1-2 aralığı varsayıldı (ölçülmedi). Kıyas: tek imzalama, ML-DSA-44 m4f
+3,94 M cycle, Falcon-padded-512 22,5 M cycle (pqm4).
+
+| Durum | Örnek | Komut | Cycle (CPI 1-2) | Enerji | ML-DSA-44 imzalamasına göre |
+|---|---|---|---|---|---|
+| Yalnızca analitik kısım (30 aday + sıralama) | - | 7.080-8.640 | 7-17 bin | 5,6-13,6 µJ | %0,2-0,4 |
+| Tipik: endüstriyel, p = %1, D = 50, f = 98, taban 1, 64 KB (4 aday MC) | 20 x 5000 | 14,6 M | 14,6-29,3 M | 11,5-23,0 mJ | 3,7-7,4 kat |
+| | 4 x 2500 | 1,47 M | 1,5-2,9 M | 1,2-2,3 mJ | %37-75 |
+| | 2 x 1000 | 0,30 M | 0,3-0,6 M | 0,24-0,47 mJ | %8-15 |
+| En kötü: stres, p = %1, D = 10, f = 50, taban 2, 128 KB (10 aday MC, seçenek yok) | 20 x 5000 | 38,9 M | 39-78 M | 31-61 mJ | 9,9-19,8 kat |
+| | 4 x 2500 | 3,90 M | 3,9-7,8 M | 3,1-6,1 mJ | 1,0-2,0 kat |
+| | 2 x 1000 | 0,79 M | 0,8-1,6 M | 0,6-1,2 mJ | %20-40 |
+
+- Analitik kısım aday başına yaklaşık 240-290 komut, Monte Carlo örneği başına yaklaşık 37-39 komut.
+- **Maliyetin neredeyse tamamı deadline kontrolünden geliyor.** Python'daki 100.000 örnekle sensörde çalıştırmak
+  pahalı (bir imzalamanın birkaç katı); 10.000 örnek (4 x 2500) aynı seçimleri verip tipik durumda bir ML-DSA-44
+  imzalamasından ucuz.
+- **Bellek:** kod 2.021 byte flash, aday tablosu 3.000 byte statik RAM, yaklaşık 168 byte stack. Karar ağacının
+  tablolarından (221 byte) büyük, ama 16 KB'lik cihazda bile sığıyor.
+- Seçim her mesajda değil, yuvarlanmış tahmin (kayıp 0,25 puan, gecikme 10 ms) değiştiğinde yeniden hesaplanır.
+  Ön benzetimde (bölüm 9) bu, saldırısız durumda kararların %15'inde, saldırı altında %28-46'sında oluyor.
+  Saldırısız durumda ve 4 x 2500 örnekle mesaj başına ortalama ek yük yaklaşık 0,22-0,44 M cycle: bir ML-DSA-44
+  imzalamasının %6-11'i (mesaj başına bir imzalama yapılıyor). Yuvarlama kabalaştırılırsa yük azalır; denenmedi.
+
+Dayanak: `results/onboard_model.csv`, `results/onboard_agreement.csv`, `configs/onboard.yaml`,
+`scripts/onboard_model.py`, `firmware/selector/model.c`, `firmware/bench/onboard.c`.
 
 ## 8. Firmware bellek ölçümü (araştırma sorusu 4)
 

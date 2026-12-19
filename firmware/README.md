@@ -5,7 +5,8 @@ Cortex-M4 tarafı. Şimdilik gerçek kart yok; bellek ölçümü QEMU'da (`mps2-
 | Klasör | İçerik |
 |---|---|
 | `bench/` | İmzalama ve doğrulama için stack, flash ve statik RAM ölçümü |
-| `selector/` | Karar ağacı seçicisi (`select.c`); tabloları `scripts/train_tree.py` üretir |
+| `selector/` | Karar ağacı seçicisi (`select.c`, olumsuz bulgu; tabloları `scripts/train_tree.py` üretir) ve analitik seçici (`model.c`; `model_data.h`'yi `scripts/onboard_model.py` üretir) |
+| `bench/onboard.c` | Analitik seçicinin QEMU'da komut sayısı (`-icount`); `make onboard` |
 
 ## Bellek ölçümü
 
