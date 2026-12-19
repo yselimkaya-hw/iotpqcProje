@@ -1,1 +1,35 @@
-% (yazılacak)
+% Özet. Sayılar results/SUMMARY.md'den.
+\begin{abstract}
+Uzun ömürlü IoT sensörleri, kuantum sonrası (post-kuantum, PQC) imzalara geçmek zorunda kalacak. Ancak bu
+imzalar, IEEE 802.15.4 gibi küçük çerçeveli ve kayıplı bağlantılarda pahalıdır. Bu çalışmada bir sensör, $B$
+okumayı tek bir PQC imzasıyla imzalayıp 6LoWPAN tarzı parçalar hâlinde gönderiyor. Tek bir parça kaybolursa
+mesajın tamamı yeniden gönderiliyor.
+
+Bu ortam için teslim olasılığını, deneme sayısını, gönderen kuyruğunu ve okuma başına enerjiyi veren bir
+analitik model kuruldu. Model, Linux ağ emülasyonu (network namespace ve netem) üzerinde 7 kampanyada
+yapılan 2256 koşu ve 226.500 mesajla doğrulandı. Başarı oranında $R^2 = 0{,}992$ elde edildi. Uzun kuyruk
+koşularında, kararlı duruma ulaşan koşullarda Lindley yöntemiyle $R^2 = 0{,}947$ elde edildi.
+
+Model, güvenlik tabanı, RAM, kararlılık, başarı ve deadline kısıtları altında okuma başına enerjiyi en aza
+indiren (algoritma, $B$) seçicisinin temelidir. Kategori~1 tabanında en iyi algoritma kayba göre değişiyor:
+düşük kayıpta ML-DSA-44, yüksek kayıpta Falcon. Örneğin endüstriyel senaryoda, 50~ms gecikmede geçiş
+noktası \%2,125 kayıptır. Kayıp \%15 ve üstündeyken hiçbir senaryoda uygun seçenek kalmıyor.
+
+Seçimleri öğrenen küçük bir karar ağacı, öğretmeninin yerini tutmadı; bu olumsuz bir bulgu olarak
+raporlanıyor. Buna karşılık analitik seçicinin kendisi Cortex-M4'te 2.021 byte flash ve 3.000 byte statik
+RAM ile çalışabiliyor. QEMU komut sayımına göre, 10.000 Monte Carlo örneğiyle tipik bir seçim maliyeti bir
+ML-DSA-44 imzalamasının \%37--75'i kadar.
+
+Son olarak, kayıp enjekte ederek uyarlamalı seçiciyi kategori~1'e indirmeye çalışan bir saldırgan
+incelendi. Gerçek soketler üzerinde yapılan deneyde saldırgan, taban~1'de saldırı süresinin yaklaşık
+\%85--90'ında sensörü Falcon'a indirebildi. Taban~2 bu inişi engelledi; bedeli, enerjinin 1,6--1,9 katına
+çıkması ve okumaların \%10--24'ünün geç kalması oldu. Kimlikli ACK, tazelik kontrolü ve iki tamponlu
+birleştirici, denenen üç protokol saldırısını etkisiz bıraktı.
+
+Bütün cihaz değerleri literatür ve veri sayfalarından alındı; gerçek kart üzerinde ölçüm yapılmadı.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Post-kuantum kriptografi, dijital imza, IoT, IEEE 802.15.4, 6LoWPAN, parçalama, analitik model, kuyruk
+teorisi, enerji, downgrade saldırısı.
+\end{IEEEkeywords}
