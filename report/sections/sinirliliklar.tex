@@ -1,1 +1,112 @@
-% (yazılacak)
+% Sınırlılıklar ve gelecek çalışmalar. results/SUMMARY.md bölüm 5'teki listenin tamamı, ayrıca bölüm 2, 7, 9-11'de
+% yazılan sınırlılıklar.
+\section{Sınırlılıklar ve Gelecek Çalışmalar}
+\label{sec:sinirliliklar}
+
+\subsection{Cihaz ve enerji}
+
+\begin{itemize}
+  \item \textbf{Cihaz değerleri bu çalışmada ölçülmedi.} İmzalama cycle'ları ve stack değerleri pqm4'ten,
+        akımlar STM32F407 ve CC2420 veri sayfalarından alındı. Stack değerleri QEMU'da doğrulandı; süre ve enerji
+        için gerçek bir kart gerekir.
+  \item pqm4 cycle'ları 24~MHz'de, flash beklemesi olmadan ölçülmüştür. 168~MHz'de flash bekleme durumları
+        nedeniyle gerçek süre daha uzun olabilir.
+  \item \textbf{Falcon'un cycle değeri belirsiz.} Bu değer geçici bir FN-DSA sürümünden geliyor ve yalnızca 10
+        çalıştırmaya dayanıyor. Falcon'un enerjisinin çoğu imzalamada harcandığı için geçiş noktaları bu değere
+        duyarlıdır (Şekil~\ref{fig:crossover}'deki dikey eksen bu duyarlılığı gösterir).
+  \item SLH-DSA için pqm4'te optimize bir uygulama yok. Optimize bir sürümle sonuç iyileşebilir.
+  \item ACK beklerken alıcıyı açık tutmanın enerjisi ana hedefte yok. Bu kalem ayrı bir hedef olarak
+        hesaplandı ve 747 durumun 26'sında seçimi değiştiriyor.
+  \item HMAC doğrulamasının blok başına cycle değeri (5.000) Cortex-M4'te ölçülmedi; bir varsayımdır.
+  \item Sensördeki seçicinin maliyeti QEMU komut sayısından tahmin edildi. Komut başına cycle (1--2) varsayımdır.
+        QEMU flash beklemesini ve önbelleği modellemez.
+  \item QEMU'da ölçülen stack değerleri pqm4'ünkinden en çok \%2,2 farklı çıktı. Fark derleyici sürümünden
+        (gcc~11.3 ve 16.2) gelebilir; incelenmedi.
+\end{itemize}
+
+\subsection{Ağ ve protokol}
+
+\begin{itemize}
+  \item \textbf{Ağ emüle edildi.} netem kullanıldı; CSMA/CA, çerçeve çakışması ve gerçek radyo davranışı yok.
+        Kayıplar bağımsız kabul edildi; patlamalı (bursty) kayıp incelenmedi. Gerçek 802.15.4 bağlantılarında
+        kayıplar çoğu zaman ilişkilidir. Bu durumda $q = (1-p)^{n+1}$ modeli başarıyı yanlış tahmin edebilir.
+  \item Zaman aşımı ($2D + 50$~ms artı gönderim süresi), CoAP'ın varsayılan zaman aşımına göre kısadır
+        \cite{rfc7252}. CoAP tarzı zaman aşımıyla duyarlılık analizi yapılmadı.
+  \item Deadline'lar varsayımdır. Yalnızca 32 byte'lık okuma, $K = 10$ ve 250~kbit/s incelendi.
+  \item Yalnızca tek sensör ve tek ağ geçidi incelendi. Çok sensörlü ağda kanal paylaşımı ve ağ geçidindeki
+        birleştirme tamponları ek kısıt getirir.
+  \item Klasik 6LoWPAN davranışı (tüm mesajın yeniden gönderilmesi) modellendi. Parça bazında yeniden
+        gönderim incelenmedi.
+\end{itemize}
+
+\subsection{Güvenlik ve protokol}
+
+Aşağıdaki açıklar kod okunarak bulundu. Ölçümlerin protokolünde (v1) düzeltilmedi; demo sürümünde (v2) ele
+alındı.
+\begin{itemize}
+  \item \textbf{ACK taklit edilebilir.} v1'de ACK yalnızca tür, mesaj ID ve deneme numarası taşır; kimliği
+        doğrulanmaz. Önlem: HMAC'li ACK.
+  \item \textbf{Tek sahte parça birleştirmeyi sıfırlar.} v1 birleştiricisi tek tamponludur. Demoda iki tampon
+        bu saldırıyı etkisiz bıraktı. Parçaların kimliğinin doğrulanması (parça başına ek byte) ise incelenmedi.
+        Çok tamponlu birleştirici, tampon sayısını aşan sayıda sahte mesaj başlatan bir saldırgana karşı
+        sınanmadı.
+  \item \textbf{Eski mesaj yeniden kabul edilir.} v1'de ağ geçidinde tazelik kontrolü yoktur. Önlem: imzalı mesaj
+        ID'sinin sensör başına artması şartı. Sensör yeniden başlayınca sayaç sıfırlanmamalıdır.
+  \item \textbf{Falcon sürüm uyumsuzluğu.} Sensörün imzalama süresi ve stack'i pqm4'ün geçici FN-DSA sürümünden,
+        ağ geçidinin doğrulaması liboqs Falcon-padded-512'den geliyor. İkisi karşılıklı çalışmaz. Model yalnızca
+        imza boyutunu (ikisinde de 666 byte) ve süreleri kullandığı için sonuçlar etkilenmez. Ancak gerçek bir
+        sistemde sensör ve ağ geçidi aynı sürümü kullanmalıdır. Ağ ölçümleri liboqs ile imzalanıp doğrulandı.
+  \item HMAC anahtarının sensörlere dağıtımı ve saklanması incelenmedi.
+  \item Ölçümlerdeki rastgele sayı üreteci tekrarlanabilirlik içindir, güvenli değildir. Gerçek bir üründe
+        donanım üreteci kullanılmalıdır.
+  \item Saldırgan modeli yalnızca kayıp enjeksiyonunu ve üç protokol saldırısını kapsıyor. Yalnızca ACK'leri
+        düşüren bir saldırgan, kayıp tahmincisinin ``iki yönde eşit kayıp'' varsayımını bozar; bu durum ayrıca
+        incelenmedi.
+\end{itemize}
+
+\subsection{Ölçüm ve model}
+
+\begin{itemize}
+  \item Sabit uzunluklu Falcon ağda yalnızca 8 noktada doğrulandı. Geniş doğrulama değişken uzunlukla yapıldı.
+  \item Seçimler modelden hesaplandı. Seçilen çiftlerin enerjisi ölçülmedi.
+  \item $\rho$ 1'e çok yakınken kısa koşular ortalama beklemeyi güvenilir vermez. Aynı ayarda 2,1 ile 15,2~s
+        arası ölçüldü. Tekrar deneyindeki küçük ve sistematik farkın (ölçüm, aynı seed'lerin kayıplarıyla
+        yapılan hesabın \%1,1--2,5 üstünde) sebebi incelenmedi.
+  \item İmza uzunluğu ölçümü seed'lenemez, çünkü liboqs kendi rastgeleliğini kullanır. Sonuç dosyası repoda
+        tutuluyor.
+  \item İlk ızgarada $f = 100$ kullanıldı. Bu değer 127 byte'lık çerçeveye sığmıyor; seçici $f = 98$ ile
+        çalıştı.
+  \item Karar ağacının eğitimi ve testi model çıktılarıyla yapıldı, ölçümle değil.
+\end{itemize}
+
+\subsection{Downgrade deneyi}
+
+\begin{itemize}
+  \item Gerçek ağ deneyinde her koşul yalnızca bir kez koşuldu. Benzetimle karşılaştırma bu yüzden sınırlıdır.
+        Benzetimden sapan 7 karşılaştırmanın anlamlı olup olmadığı, tekrarlı koşular olmadan söylenemez.
+  \item Loopback modunda kayıp, gecikme ve hız sınırını aktarıcı program uyguluyor; netem kullanılmıyor.
+        netns modundaki matris henüz koşulmadı \dogrula.
+  \item Gerçek ağ deneyi, zamanı hızlandırmak için stres senaryosunda yapıldı. Bu senaryoda 5$\times$ enerji sınırı
+        hiç devreye girmedi; sınırın etkisi yalnızca ağsız benzetimde (endüstriyel senaryo) gösterildi.
+  \item Ağsız benzetim ölçüm değildir. Paketler rastgele sayı üreteciyle kaybedildi, süreler modelden alındı.
+\end{itemize}
+
+\subsection{Gelecek çalışmalar}
+
+\begin{enumerate}
+  \item \textbf{Gerçek kart.} İmzalama süresinin, enerjinin ve sensördeki seçicinin maliyetinin bir STM32F407 ve
+        802.15.4 radyosuyla ölçülmesi.
+  \item \textbf{Patlamalı kayıp.} Gilbert--Elliott gibi bir kayıp modeliyle modelin ve seçimlerin yeniden
+        değerlendirilmesi \kaynak{Gilbert--Elliott kayıp modeli}.
+  \item \textbf{Parça bazında yeniden gönderim.} Yalnızca kaybolan parçaların yeniden gönderilmesinin geçiş
+        noktalarını nasıl değiştirdiği \kaynak{6LoWPAN fragment recovery}.
+  \item \textbf{Deadline kontrolünün ucuzlatılması.} Cihazdaki maliyetin neredeyse tamamı deadline Monte
+        Carlo'sundan geliyor. Bunun yerine önceden hesaplanmış bir tablo (koşul ızgarası için ``deadline
+        tutuyor mu'' bitleri) ya da kapalı biçimli bir yaklaşım (ör.\ kuyruk beklemesi için bir üst sınır)
+        kullanılabilir.
+  \item \textbf{Tekrarlı downgrade deneyi.} Gerçek ağ deneyinin her koşul için birden çok seed'le ve netns
+        modunda tekrarlanması.
+  \item \textbf{CoAP tarzı zaman aşımı} ve farklı okuma boyutları, $K$ değerleri ve bant genişlikleri için
+        duyarlılık analizi.
+  \item \textbf{Çok sensörlü ağ.} Kanal paylaşımı ve ağ geçidinde birden çok birleştirme tamponu.
+\end{enumerate}
