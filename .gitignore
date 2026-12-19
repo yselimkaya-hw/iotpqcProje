@@ -30,3 +30,6 @@ report/*.blg
 report/*.log
 report/*.out
 report/build/
+.~lock.*#
+results/figures/paper/tr/*.png
+results/figures/paper/en/*.png

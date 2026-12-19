@@ -131,7 +131,8 @@ def main() -> None:
         draw_energy(lines, bars, target / "fig4_energy.pdf", TEXT[lang])
         for name, original in COPIES.items():
             shutil.copyfile(source / f"{original}.pdf", target / f"{name}.pdf")
-            shutil.copyfile(source / f"{original}.png", target / f"{name}.png")
+            if (source / f"{original}.png").exists():        # PNG'ler yalnızca Word raporu (tr) için
+                shutil.copyfile(source / f"{original}.png", target / f"{name}.png")
         print(f"{target}: {len(list(target.glob('*.pdf')))} şekil")
     # Word raporunun kullandığı PNG'ler: Türkçe şekillerin hepsi (fig6, train_tree'den gelir)
     png = FIGURES / "paper" / "png"
