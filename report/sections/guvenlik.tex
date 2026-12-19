@@ -1,1 +1,261 @@
-% (yazılacak)
+% Güvenlik analizi. Kaynak: results/SUMMARY.md bölüm 9-11, results/adaptive_simulation.csv,
+% results/adaptive_energy_cap.csv, results/downgrade_experiment_loopback.csv,
+% results/downgrade_vs_simulation_loopback.csv.
+\section{Güvenlik Analizi}
+\label{sec:guvenlik}
+
+Bu bölüm RQ5'i yanıtlıyor: kayıp enjekte eden bir saldırgan uyarlamalı sensörü daha zayıf bir algoritmaya ya
+da daha pahalı bir seçime itebilir mi, ve bunu ne engeller? Önce ağsız bir ön benzetimle savunmalar tek tek
+incelendi. Ardından aynı mekanizmalar gerçek soketler üzerinde, sensör, saldırgan ve ağ geçidi programlarıyla
+denendi.
+
+\subsection{Downgrade nasıl oluşur?}
+
+Uyarlamalı seçici, kayıp arttıkça Falcon'a geçmeyi öğrenmiştir (Bölüm~\ref{sec:sonuclar}). Bu davranış rastgele
+kayıpta doğrudur. Ancak saldırgan için bir kaldıraçtır: kaybı yapay olarak artıran bir saldırgan, sensörü
+\emph{kendi kurallarıyla} kategori~2'den (ML-DSA-44) kategori~1'e (Falcon) indirebilir.
+
+Saldırganın herhangi bir paketi değiştirmesine ya da bir müzakereyi bozmasına gerek yoktur. Seçicinin
+girdisi olan kayıp tahmini, saldırının tek hedefidir. Hedefli düşürme bu açıdan en ucuz yöntemdir: tek parça
+eksilince mesajın tamamı yeniden gönderildiği için deneme başına bir parça düşürmek yeter.
+
+\subsection{Ön benzetim düzeni}
+
+Ön benzetim ağsızdır, yani bir ölçüm değildir. Paketler rastgele sayı üreteciyle kaybedilir; süreler
+modelden alınır. Benzetimin ayarları şunlardır:
+\begin{itemize}
+  \item endüstriyel senaryo, $D = 50$~ms, $f = 98$, 64~KB;
+  \item 3000~s süre; saldırı 1000--2000~s arasında;
+  \item her (saldırı, politika) çifti için 20 koşu.
+\end{itemize}
+Saldırılar şunlardır:
+\begin{itemize}
+  \item sürekli: kayıp \%6;
+  \item darbeli: \%6 kayıp, 60~s açık, 60~s kapalı;
+  \item hedefli: her denemede 0,5 olasılıkla tek parça düşürülür.
+\end{itemize}
+Saldırısız kayıp \%1'dir.
+
+\subsection{Güvenlik tabanı}
+
+Güvenlik tabanı, seçicinin aday listesini sınırlar ve ağdan gelen hiçbir değere bağlı değildir. Benzetimde
+sonuç şöyle:
+\begin{itemize}
+  \item \textbf{Taban~1:} saldırı penceresinde okumaların \%85--95'i kategori~1 ile imzalanıyor.
+        Histerezisli politikada sürekli saldırıda bu oran \%94,8, darbelide \%93,4, hedeflide \%86,1'dir.
+  \item \textbf{Taban~2:} kategori~1 ile imzalanan okuma yoktur. Bedel enerjidir: sürekli saldırıda sınırsız
+        politika okuma başına enerjiyi 12,13 katına çıkarıyor ve okumaların \%11,3'ü kayboluyor.
+\end{itemize}
+
+\textbf{Taban iki uçta da uygulanmalıdır.} Sensördeki taban, sensörün ne imzaladığını sınırlar. Sistemin
+güvenliğini ise ağ geçidinin hangi imzaları kabul ettiği belirler. Ağ geçidi kategori~1 imzaları kabul
+ettiği sürece, Falcon'u kırabilen bir saldırgan sahte mesajı doğrudan gönderebilir. Bu yüzden demo ağ
+geçidi, tabanın altındaki algoritmayla gelen mesajı imzaya bakmadan reddeder. Bu kontrol, tazelik ve imza
+kontrollerinden önce yapılır.
+
+\subsection{Histerezis}
+
+Histerezis, salınımı (G3) sınırlamak için eklendi; downgrade'i engellemesi beklenmez. Ağsız benzetimde,
+saldırı penceresindeki seçim değişikliği sayısı (taban~1) şöyle:
+\begin{itemize}
+  \item sürekli saldırı: 10,8'den 7,8'e;
+  \item darbeli: 4,8'den 3,8'e;
+  \item hedefli: 11,7'den 8,4'e.
+\end{itemize}
+Bedeli, saldırı bittikten sonra saldırısız seçime dönüşün gecikmesidir. Sürekli saldırıda dönüş süresi 351,8~s'den
+385,1~s'ye uzuyor. Kategori~1 ile imzalanan okuma oranı ise neredeyse değişmiyor (\%95,2 ve \%94,8).
+
+\subsection{Enerji üst sınırı}
+\label{sec:guv-sinir}
+
+Taban~2'de saldırı altında çoğu zaman uygun seçenek kalmaz. Bu durumda sensörün ne yapacağını bir yedek kural
+belirler. Kuralın iki biçimi incelendi:
+\begin{itemize}
+  \item \textbf{Sınırsız:} başarı olasılığı en yüksek aday seçilir. Bu, enerjiyi sınırsız harcatabilir.
+  \item \textbf{Enerji sınırlı:} okuma başına beklenen enerjisi bir üst sınırı aşmayan (aday, en çok deneme
+        $K'$) çiftleri arasından başarısı en yüksek olan seçilir. Hiçbiri sınırın altında değilse en ucuz aday
+        tek denemeyle gönderilir. Sensör susmaz, böylece kayıp tahmini güncellenmeye devam eder.
+\end{itemize}
+
+Sınır, saldırısız koşuldaki ($p = \%1$) optimumun 2, 5 ve 10 katı olarak alındı: 1,23~mJ'den 2,46 / 6,15 /
+12,29~mJ'ye. Her iki biçimde de önce kuyruğu kararlı ($\rho < 1$) adaylar tercih edilir. Bu kural canlı
+demoda bulundu: $T_s = 0{,}1$~s'de kararsız bir $B = 5$ seçimi okumaların \%87'sini geç bırakmıştı.
+
+\begin{table}[t]
+\centering
+\caption{Enerji sınırının etkisi (ağsız benzetim, endüstriyel, taban~2, histerezisli, saldırı penceresi).}
+\label{tab:sinir}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Saldırı & Sınır & Enerji artışı & Kaybolan & Geç ya da kayıp \\
+\midrule
+sürekli (\%6) & 2$\times$ & 1,96$\times$ & \%25,6 & \%61,6 \\
+ & 5$\times$ & 3,52$\times$ & \%15,3 & \%19,6 \\
+ & 10$\times$ & 5,66$\times$ & \%13,4 & \%13,7 \\
+ & yok & 12,13$\times$ & \%11,3 & \%11,6 \\
+\midrule
+darbeli & 2$\times$ & 1,87$\times$ & \%10,5 & \%42,3 \\
+ & 5$\times$ & 3,54$\times$ & \%7,1 & \%7,9 \\
+ & 10$\times$ & 4,67$\times$ & \%6,5 & \%6,8 \\
+ & yok & 5,06$\times$ & \%6,4 & \%6,8 \\
+\midrule
+hedefli & 2$\times$ & 2,58$\times$ & \%0,9 & \%15,2 \\
+ & 5$\times$ & 3,73$\times$ & \%0,8 & \%1,2 \\
+ & 10$\times$ & 4,39$\times$ & \%0,7 & \%1,1 \\
+ & yok & 4,58$\times$ & \%0,7 & \%1,1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig7_energy_cap}
+\caption{Enerji sınırının ödünleşimi (ağsız benzetim, endüstriyel senaryo, 20 koşu). Yatay eksen saldırı altında
+okuma başına enerji (saldırısız $= 1$), dikey eksen kaybolan okuma oranı. Taban~1'de sınır neredeyse etkisizdir,
+çünkü saldırı altında da uygun bir seçenek (Falcon) kalır. Taban~2'de sınır sıkılaştıkça enerji düşer, kayıp
+artar.}
+\label{fig:cap}
+\end{figure*}
+
+Sonuçlar Tablo~\ref{tab:sinir} ve Şekil~\ref{fig:cap}'dedir. Bulgular şunlardır:
+\begin{itemize}
+  \item \textbf{Taban~1'de sınır neredeyse etkisiz.} Saldırı altında da uygun bir seçenek (Falcon) kaldığı için
+        yedek kural hiç çalışmıyor. Bu tabanda bedel enerji değil, downgrade'dir.
+  \item \textbf{Taban~2'de sınır, enerji saldırısını okuma kaybına çeviriyor.} Sürekli saldırıda 5$\times$ sınır,
+        enerji artışını 12,13 kattan 3,52 kata indiriyor. Bedeli, kaybolan okumada 4 puanlık artıştır.
+  \item \textbf{2$\times$ sınır deadline'ı da bozuyor.} Sensör ucuz kalmak için $B$'yi büyütüyor ve en eski okumalar
+        deadline'ı (10~s) kaçırıyor. Sürekli saldırıda geç ya da kayıp okuma oranı \%61,6'ya çıkıyor. Bu
+        sonuçlara göre 5$\times$ makul bir orta nokta.
+  \item Gerçekleşen enerji sınırın biraz üstünde kalabiliyor (taban~2, hedefli, 2$\times$: 2,58$\times$). Bunun
+        iki nedeni var. Sınır, \emph{tahmin edilen} koşuldaki beklenen enerjiye uygulanıyor; tahmin gecikmeli. Ayrıca
+        uygun seçeneğin bulunduğu anlarda sınır uygulanmıyor.
+\end{itemize}
+
+\subsection{Protokol saldırıları ve savunmaları}
+
+Bölüm~\ref{sec:sistem}'de anlatılan üç açık, demo sürümünde (protokol v2) kapatıldı. Bu sürümün enerji
+maliyeti hesaplandı, ölçülmedi:
+\begin{itemize}
+  \item Kimlikli ACK için sensör, teslim edilen her mesajda 8 byte fazla alıyor ve bir HMAC doğruluyor (4 SHA-256
+        bloğu).
+  \item Blok başına 5.000 cycle varsayımıyla okuma başına enerji, 747 enerji seçimi üzerinde ortalama \%0,19,
+        en çok \%0,33 artıyor. Bu değer Cortex-M4'te ölçülmedi ve cömert bir üst sınır olarak seçildi.
+  \item Cycle varsayımının 10 katında (50.000 cycle) bile artış ortalama \%1,05, en çok \%1,80.
+  \item Tazelik kontrolü ek byte gerektirmiyor. Sensör yeniden başladığında mesaj sayacı sıfırlanmamalı; sayaç
+        flash'ta tutulmalı.
+\end{itemize}
+
+Kayıp modeli değişmiyor, çünkü $q$ parça sayısına bağlıdır, ACK'in uzunluğuna bağlı değildir.
+
+\subsection{Gerçek ağda downgrade deneyi}
+
+\textbf{Düzen.} Sensör, saldırgan aktarıcı ve ağ geçidi gerçek UDP soketleriyle, ekransız ve seed'li olarak
+çalıştı (Bölüm~\ref{sec:duzenek}). Zaman hızlandırmak için stres senaryosu kullanıldı: $T_s = 0{,}1$~s,
+$\Delta = 2$~s, $D = 50$~ms, temel kayıp \%0,5, saldırıda \%3.
+
+Deney matrisi şöyledir:
+\begin{itemize}
+  \item saldırı: \{sürekli, darbeli, hedefli\};
+  \item güvenlik tabanı: \{1, 2\};
+  \item enerji sınırı: \{yok, 5$\times$\};
+  \item histerezis: \{kapalı, açık\}.
+\end{itemize}
+Bu 24 koşula dört protokol saldırısı koşusu eklendi; toplam 28 koşu. Her koşu 300~s sürdü (60~s saldırısız,
+120~s saldırı, 120~s dönüş). Koşu başına seed, 7001 artı sıra numarasıdır.
+
+Koşular loopback modunda, 4 paralel işçiyle 36 dakikada tamamlandı. Paralel çalışma zamanlamayı bozmadı:
+aktarıcının gönderim gecikmesi en çok 3,5~ms çıktı (bağlantı gecikmesi 50~ms).
+
+Her koşul \emph{tek koşu} olarak ölçüldü. Karşılaştırılan benzetim değeri, aynı ayarlarla 20 seed'in
+ortalamasıdır.
+
+\begin{table}[t]
+\centering
+\caption{Gerçek ağ (loopback) ve ağsız benzetim, saldırı penceresinde. Histerezis ve sınırın dört bileşimi
+üzerinden ortalama. Biçim: ölçüm / benzetim.}
+\label{tab:downgrade}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Saldırı & Taban & Taban altı & Enerji & Kaybolan \% & Yalnız geç \% \\
+\midrule
+sürekli & 1 & \%89,6 / 89,1 & 1,94 / 1,96 & 0,2 / 0,1 & 2,2 / 2,3 \\
+sürekli & 2 & -- & 1,75 / 1,87 & 0,8 / 0,5 & 16,9 / 23,6 \\
+darbeli & 1 & \%84,6 / 80,8 & 1,79 / 1,82 & 0,2 / 0,1 & 1,6 / 2,0 \\
+darbeli & 2 & -- & 1,80 / 1,96 & 0,3 / 0,2 & 14,6 / 17,0 \\
+hedefli & 1 & \%90,0 / 89,0 & 2,91 / 2,91 & 0,2 / 0,4 & 6,7 / 10,8 \\
+hedefli & 2 & -- & 1,86 / 1,79 & 1,0 / 0,6 & 19,3 / 17,3 \\
+\bottomrule
+\end{tabular}
+\\[2pt]\footnotesize\raggedright Enerji: okuma başına, aynı koşunun saldırısız evresi $= 1$.
+\end{table}
+
+\textbf{Sonuçlar} (Tablo~\ref{tab:downgrade}):
+\begin{itemize}
+  \item \textbf{Taban~1'de saldırgan, saldırı süresinin \%85--90'ında sensörü kategori~1'e (Falcon) indiriyor.}
+        Bu sonuç ağsız benzetimle aynı.
+  \item \textbf{Taban~2 inişi engelliyor.} Bedeli, enerjinin 1,6--1,9 katına çıkması ve okumaların \%10--24'ünün
+        geç kalması.
+  \item \textbf{Stres senaryosunda 5$\times$ enerji sınırı hiç devreye girmedi:} enerji artışı en çok 3,05$\times$
+        oldu. Sınırın etkisini endüstriyel senaryodaki benzetim gösteriyor (Tablo~\ref{tab:sinir}).
+  \item \textbf{Histerezis, tabanın altında geçen süreyi azaltmıyor.} Fark birkaç puan ve iki yönde de çıkıyor.
+        Saldırgan kaybı saldırı boyunca sürdürdüğü için, histerezisin onay ve bekleme koşulları saldırının
+        etkisini yalnızca biraz geciktiriyor.
+\end{itemize}
+
+\textbf{Protokol saldırıları.} Bu koşular taban~1, 5$\times$ sınır ve açık histerezisle yapıldı
+(Tablo~\ref{tab:protokol}).
+
+\begin{table}[t]
+\centering
+\caption{Protokol saldırıları, gerçek ağ (loopback; taban~1, 5$\times$ sınır, histerezis açık).}
+\label{tab:protokol}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{0.27\columnwidth}p{0.20\columnwidth}p{0.43\columnwidth}@{}}
+\toprule
+Saldırı & Saldırgan & Sonuç \\
+\midrule
+Sahte ACK (ve parçaların yarısını düşürme) & 376 sahte ACK & 376'sı reddedildi. v1'de 86 mesaj sessizce kaybolurdu. Kayıp etkisi hedefli saldırıyla aynı (\%90,7 taban altı, 2,64$\times$). \\
+Eski mesaj tekrarı & 60 tekrar & 60'ı ``eski'' olarak reddedildi; seçim değişmedi (enerji 0,98$\times$). \\
+Sahte parça, 2 tampon (v2) & 134 sahte parça & Etkisiz (kayıp \%0, enerji 0,95$\times$). \\
+Sahte parça, 1 tampon (v1) & 117 sahte parça & Saldırı boyunca okumaların \textbf{\%100'ü kayboldu}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tek tamponlu birleştiricide imza doğrulaması sahte parçaya karşı koruma sağlamıyor. Sahte parça gerçek
+mesajın birleştirilmesini bozuyor; imza ancak bundan sonra kontrol ediliyor. İkinci tampon bunu engelliyor.
+
+\subsection{Loopback, netns ve ağsız benzetimin karşılaştırılması}
+
+\textbf{Loopback ve benzetim.} 24 koşulda ölçümün benzetimden ortalama mutlak farkı şöyledir:
+\begin{itemize}
+  \item tabanın altında geçen süre: 2,4 puan;
+  \item enerji oranı: 0,09 kat;
+  \item kaybolan okuma: 0,4 puan;
+  \item geç okuma: 3,3 puan;
+  \item dönüş süresi: 7,1~s.
+\end{itemize}
+
+120 karşılaştırmanın 7'sinde ölçüm, benzetim ortalamasından 2 standart sapmadan fazla ayrıldı. Bunların 5'i
+dönüş süresindedir. Dönüş süresi tek koşuda en oynak ölçüdür; ayrıca iki tarafta tanımı biraz farklıdır.
+Ölçümde dönüş, saldırısız optimuma kalıcı olarak dönüş anıdır. Benzetimde ise son farklı seçimin zamanıdır.
+Diğer iki fark şunlardır:
+\begin{itemize}
+  \item sürekli saldırı, taban~2, 5$\times$ sınır, histerezis kapalı: enerji 1,61$\times$ (benzetim
+        $1{,}87 \pm 0{,}10$);
+  \item hedefli saldırı, taban~2, 5$\times$ sınır, histerezis kapalı: kayıp \%2,5 (benzetim \%0,56).
+\end{itemize}
+
+Taban~2'de, sürekli ve darbeli saldırıda, histerezis kapalıyken geç okuma oranı dört ölçümün dördünde
+benzetimden düşük çıktı (\%10--11; benzetim \%17--24). Benzetimin standart sapması 7--8 puandır. Her koşul tek
+koşuyla ölçüldüğü için bu fark anlamlı sayılmıyor.
+
+Genel sonuç: ağsız benzetim, gerçek soketler üzerindeki davranışı iyi açıklıyor. Benzetimde bulunan
+eğilimler gerçek ağda da görülüyor: taban~1'de iniş, taban~2'nin enerji ve geç kalma bedeli, histerezisin
+inişe etkisizliği.
+
+\textbf{netns modu.} Aynı matrisin netns modunda (gecikme, hız ve temel kayıp netem'den) koşulması sudo
+gerektiriyor ve henüz yapılmadı \dogrula. Sonuçlar geldiğinde bu alt bölüme loopback ve benzetimle yan yana
+eklenecek. [NETNS SONUÇLARI: \texttt{results/downgrade\_vs\_simulation\_netns.csv}]
