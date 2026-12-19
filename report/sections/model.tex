@@ -1,1 +1,341 @@
-% (yazılacak)
+% Analitik model. Kaynak: src/model/analytic.py, src/model/queueing.py, src/device.py, src/selector.py.
+\section{Analitik Model}
+\label{sec:model}
+
+Bu bölümde, bir (algoritma, $B$) seçiminin belirli bir ağ koşulunda ne kadar başarılı, ne kadar gecikmeli ve
+ne kadar pahalı olacağını veren model adım adım kurulur. Kullanılan semboller Tablo~\ref{tab:notasyon}'dadır.
+
+Modelin varsayımları şunlardır:
+\begin{enumerate}
+  \item Her paket, öncekilerden bağımsız olarak $p$ olasılığıyla kaybolur. Kayıp iki yönde aynıdır.
+  \item Gecikme $D$ ve bant genişliği $R$ sabittir; jitter yoktur.
+  \item Tek bir parça kaybolursa mesajın tamamı yeniden gönderilir; denemeler birbirini tamamlamaz.
+  \item Mesajlar gönderene tam $BT_s$ aralıklarla gelir.
+\end{enumerate}
+
+Modelde gecikme ölçümlerine uydurulmuş hiçbir parametre yoktur. Girdiler imza boyutları, imzalama süreleri,
+doğrulama süreleri ve ağ ayarlarıdır.
+
+\begin{table}[t]
+\centering
+\caption{Notasyon.}
+\label{tab:notasyon}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}lp{0.72\columnwidth}@{}}
+\toprule
+Sembol & Anlamı \\
+\midrule
+$B$ & Batch boyutu: tek imzayla gönderilen okuma sayısı, $B \in \{1,2,5,10,20\}$ \\
+$d$ & Okuma boyutu (32 byte) \\
+$s$ & İmza boyutu (byte); Falcon-512'de rastgele \\
+$f$ & Parça başına veri (byte), $f \in \{50, 98\}$ \\
+$h$ & Parça başlığı, 13 byte \\
+$n$ & Mesajın parça sayısı \\
+$\pi_n$ & Mesajın $n$ parçaya bölünme olasılığı \\
+$p$ & Tek yön paket kayıp olasılığı \\
+$q$ & Bir denemenin başarılı olma olasılığı \\
+$K$ & En çok deneme sayısı (10) \\
+$N$ & İlk başarılı denemenin sırası (sınırsız) \\
+$P_\text{b}$ & Mesajın $K$ deneme içinde teslim olasılığı \\
+$T_s$ & Okuma aralığı \\
+$\Delta$ & Deadline \\
+$D$ & Tek yön gecikme \\
+$R$ & Bant genişliği (250~kbit/s) \\
+$g$ & Sensörde imzalama süresi \\
+$v$ & Ağ geçidinde doğrulama süresi \\
+$A$ & Başarılı bir denemenin süresi \\
+$\tau$ & Başarısız bir denemenin süresi (zaman aşımı) \\
+$\Ss$ & Mesajın servis süresi \\
+$W$ & Önceki mesajları bekleme süresi (kuyruk) \\
+$\rho$ & Yük, $\Es[\Ss]/(BT_s)$ \\
+$c_s^2$ & Servis süresinin değişim katsayısının karesi \\
+$E_\text{cyc}$ & Cycle başına CPU enerjisi \\
+$E_\text{tx}, E_\text{rx}$ & Byte başına gönderme ve alma enerjisi \\
+$C_\text{sign}$ & İmzalama cycle sayısı \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Parça sayısı}
+
+Mesaj $Bd + s$ byte'tır ve $f$ byte'lık parçalara bölünür. Son parça dolu olmasa da ayrı bir parçadır. Bu
+yüzden sonuç yukarı yuvarlanır:
+\begin{equation}
+  n = \left\lceil \frac{Bd + s}{f} \right\rceil .
+  \label{eq:n}
+\end{equation}
+Parça başlığı $h$ her parçada ayrıca taşınır ve $f$'ye dahil değildir. Bu yüzden başlık parça sayısını
+artırmaz; yalnızca parçanın bağlantıda gönderilme süresini ve havaya çıkan byte'ı artırır.
+
+\textbf{Falcon'un değişken uzunluğu.} Falcon-512 imzası sabit uzunlukta değildir. Bu çalışmada liboqs ile
+üretilen 100.000 imza 646--665 byte arasında çıktı; ortalama 655,06 byte. Dolayısıyla (\ref{eq:n}) ile
+hesaplanan $n$ de rastgeledir. Örneğin $B = 1$ ve $f = 98$ iken mesaj bazen 7, bazen 8 parça olur.
+
+Önemli olan nokta şudur: aynı mesajın bütün denemelerinde imza, dolayısıyla $n$ aynıdır. Bu yüzden önce $n$
+çekilir, sonra denemeler yapılır. Bu durumda model, ölçülen uzunluk dağılımından $\pi_n$ olasılıklarını
+hesaplar. Aşağıdaki bütün büyüklükler her $n$ için ayrı ayrı hesaplanır ve $\pi_n$ ile ağırlıklandırılır.
+Mesajın ortalamasını almak yanlış sonuç verirdi, çünkü $q$, $n$'nin doğrusal olmayan bir fonksiyonudur.
+
+Ana sonuçlarda sabit uzunluklu Falcon-padded-512 kullanıldı. Bu sürümde $s = 666$ byte'tır ve tek bir $n$
+vardır. Sensörün imzalama süresi pqm4'ten alındı ve oradaki uygulama da 666 byte üretir \cite{pqm4}.
+
+\subsection{Deneme başarısı ve teslim olasılığı}
+
+Bir deneme ancak $n$ parçanın hepsi ve ardından ACK ulaşırsa başarılıdır. Her birinin ulaşma olasılığı
+$1-p$'dir. Paketler bağımsız olduğu için bu olasılıklar çarpılır:
+\begin{equation}
+  q = (1-p)^{n+1} .
+  \label{eq:q}
+\end{equation}
+
+Mesaj ancak $K$ denemenin hepsi başarısız olursa kaybolur. Bunun olasılığı $(1-q)^K$'dir. Buradan teslim
+olasılığı:
+\begin{equation}
+  P_\text{b} = 1 - (1-q)^K .
+  \label{eq:pb}
+\end{equation}
+
+\subsection{Deneme sayısı: kesik geometrik dağılım}
+
+Deneme sınırı olmasaydı, ilk başarılı denemenin sırası $N$ geometrik dağılırdı:
+\[
+  P(N = k) = q(1-q)^{k-1}, \qquad \Es[N] = 1/q .
+\]
+Sınır varken yapılan deneme sayısı $\min(N, K)$'dir. Pozitif tam sayı değerli bir değişkenin beklenen değeri
+$\Es[X] = \sum_{k \ge 1} P(X \ge k)$ olduğundan:
+\begin{equation}
+  \Es[\min(N,K)] = \sum_{k=1}^{K} P(N \ge k) = \sum_{k=1}^{K} (1-q)^{k-1} = \frac{1-(1-q)^K}{q} = \frac{P_\text{b}}{q}.
+  \label{eq:attempts}
+\end{equation}
+Gönderilen byte ve enerji hesabında bu değer kullanılır. Bu değer, teslim edilemeyen mesajlarda yapılan $K$
+denemeyi de içerir. $K \to \infty$ iken $1/q$'ya yaklaşır.
+
+Gecikme ise yalnızca teslim edilen mesajlarda tanımlıdır. Bu yüzden gecikme için koşullu dağılım gerekir:
+\begin{equation}
+  P(N = k \mid N \le K) = \frac{q(1-q)^{k-1}}{1-(1-q)^K}, \qquad k = 1,\dots,K .
+  \label{eq:trunc}
+\end{equation}
+Bu dağılımın ortalaması ve varyansı $K$ terimli toplamlarla doğrudan hesaplanır. Pay ve paydadaki $q$
+sadeleştiği için hesap, $q$ çok küçükken de sayısal olarak kararlıdır.
+
+\subsection{Süreler}
+
+Bir paketin bağlantıda gönderilme süresi, toplam bitin bant genişliğine bölümüdür. Emülasyonda her pakete
+ayrıca 42 byte Ethernet, IP ve UDP başlığı eklenir:
+\[
+  t_\text{tx}(b, m) = \frac{8\,\bigl(b + m(h + 42)\bigr)}{R} .
+\]
+Burada $b$ veri byte'ı, $m$ paket sayısıdır.
+
+Başarılı bir deneme şu adımlardan oluşur: parçaların gönderilmesi, yolculuk ($D$), doğrulama ($v$), ACK'in
+gönderilmesi ve ACK'in yolculuğu ($D$). Toplam süre:
+\begin{equation}
+  A(n) = t_\text{tx}(Bd+s,\, n) + D + v + \frac{8\,(6 + 42)}{R} + D .
+  \label{eq:A}
+\end{equation}
+Dördüncü terim, 6 byte'lık ACK'in (alt katman başlıklarıyla) gönderilme süresidir.
+
+Başarısız bir deneme, zaman aşımı kadar sürer:
+\begin{equation}
+  \tau(n) = \frac{8\,n\,(f + h + 42)}{R} + 2D + 50~\text{ms} .
+  \label{eq:tau}
+\end{equation}
+Zaman aşımı $n$ ile büyür. Sabit bir zaman aşımı, büyük imzalarda mesaj henüz yoldayken dolardı.
+
+İmzalama süresi $g = C_\text{sign}/f_\text{clk}$'dır. Burada $f_\text{clk} = 168$~MHz kullanıldı.
+
+\textbf{Kuyruksuz gecikme.} Batch'in $i$. okuması ($i = 0,\dots,B-1$), batch'in son okumasının üretilmesini
+$(B-1-i)T_s$ kadar bekler. Bu bekleme sürelerinin ortalaması $(B-1)T_s/2$'dir. Mesaj $k$. denemede ulaşırsa
+okumanın gecikmesi şöyledir:
+\begin{equation}
+  L_{i,k} = (B-1-i)\,T_s + g + A + (k-1)\,\tau .
+  \label{eq:latency}
+\end{equation}
+
+Ortalama gecikme, (\ref{eq:trunc}) dağılımı üzerinden alınır. Kuyruk hariç deadline kaçırma olasılığı da
+(\ref{eq:latency}) ile hesaplanır. $L_{i,k} \le \Delta$ koşulunu sağlayan $k$ değerlerinin olasılıkları
+$q(1-q)^{k-1}$ toplanır ve batch içindeki $B$ okumanın ortalaması alınır. $k > K$ terimleri toplanmadığı için
+kaybolan mesajlar da kaçırma sayılır.
+
+\subsection{Servis süresi}
+
+Gönderen bir mesajı bitirmeden sonrakine başlamaz. Bir mesajın göndereni meşgul ettiği süre, yani servis
+süresi, imzalama ile bütün denemelerin toplamıdır. $F$ başarısız deneme sayısı olsun. Servis süresinin
+değerleri şunlardır:
+\begin{equation}
+  \Ss =
+  \begin{cases}
+    g + F\tau + A, & F = 0,\dots,K-1, \quad P(F) = q(1-q)^{F},\\
+    g + K\tau,     & \text{vazgeçildi}, \quad P = (1-q)^K .
+  \end{cases}
+  \label{eq:S}
+\end{equation}
+Değişken uzunluklu Falcon'da bu $K+1$ değer her $n$ için ayrı yazılır ve olasılıkları $\pi_n$ ile çarpılır.
+Böylece $\Ss$'nin dağılımı, $n$'ye göre ağırlıklı bir karışım olur.
+
+Beklenen başarısız deneme sayısı, (\ref{eq:attempts})'ten teslim edilen mesajın son (başarılı) denemesi
+çıkarılarak bulunur:
+\[
+  \Es[F] = \Es[\min(N,K)] - P_\text{b} = \frac{P_\text{b}(1-q)}{q} .
+\]
+Buradan:
+\begin{equation}
+  \Es[\Ss] = g + P_\text{b}\,A + \frac{P_\text{b}(1-q)}{q}\,\tau .
+  \label{eq:ES}
+\end{equation}
+Sınırsız durumda bu ifade $g + A + (1/q - 1)\tau$ olur. Sınır varken $1/q$ kullanmak, vazgeçilen mesajlar
+için hiç harcanmayan zamanı da sayar ve yükü olduğundan büyük gösterir.
+
+\subsection{Yük ve kararlılık}
+
+Mesajlar gönderene $BT_s$ aralıkla, belirlenimci olarak gelir; servis süresi ise rastgeledir. Bu durum bir
+D/G/1 kuyruğudur. Yük şöyle tanımlanır:
+\begin{equation}
+  \rho = \frac{\Es[\Ss]}{B\,T_s} .
+  \label{eq:rho}
+\end{equation}
+$\rho < 1$ ise gönderen ortalamada yetişir ve bekleme sonlu bir ortalamaya oturur. $\rho \ge 1$ ise her mesaj
+kuyruğu ortalama $\Es[\Ss] - BT_s$ kadar uzatır; bekleme zamanla sınırsız büyür.
+
+Bu yüzden $\rho < 1$, seçicinin kısıtlarından biridir. $B$'yi büyütmek $\rho$'yu iki yönden etkiler. Payda
+$BT_s$ doğrusal olarak büyür. Pay da büyür, çünkü mesaj uzar, $n$ artar ve $q$ düşer.
+
+\subsection{Kuyruk beklemesi: Kingman, KLB ve Lindley}
+
+$\rho < 1$ iken bir mesajın önceki mesajları bekleme süresi $W$ için üç yöntem karşılaştırıldı.
+
+\textbf{Değişim katsayısı.} Servis süresindeki tek rastgelelik $F$'dir. Sınırsız durumda $F$ geometrik dağılır:
+\[
+  \Es[F] = \frac{1-q}{q}, \qquad \mathrm{Var}[F] = \frac{1-q}{q^2} .
+\]
+$\Ss = (g + A) + \tau F$ olduğundan:
+\[
+  \mathrm{Var}[\Ss] = \tau^2 \frac{1-q}{q^2}, \qquad
+  \Es[\Ss] = \frac{q(g+A) + (1-q)\tau}{q} .
+\]
+Buradan:
+\begin{equation}
+  c_s^2 = \frac{\mathrm{Var}[\Ss]}{\Es[\Ss]^2} = \frac{\tau^2(1-q)}{\bigl(q(g+A) + (1-q)\tau\bigr)^2} .
+  \label{eq:cs2}
+\end{equation}
+$K$ sınırı varken $F$ kesilir ve vazgeçilen mesajda $A$ harcanmaz. Bu durumda olası değerler sonlu sayıda
+olduğu için $\mathrm{Var}[\Ss]$, (\ref{eq:S}) üzerinden doğrudan ve yaklaşıksız hesaplanır. İmzalama süresi
+$g$ sabittir; varyansa girmez ama $\Es[\Ss]$'yi büyüterek $c_s$'yi küçültür. Bu yüzden imzalaması uzun süren
+Falcon'un servis süresi, aynı $q$'da ML-DSA'nınkinden daha düzenlidir.
+
+\textbf{Kingman.} Ağır yük yaklaşımı \cite{kingman1961}:
+\begin{equation}
+  W_\text{K} = \frac{\rho}{1-\rho}\cdot\frac{c_a^2 + c_s^2}{2}\cdot\Es[\Ss], \qquad c_a = 0 .
+  \label{eq:kingman}
+\end{equation}
+Gelişler sabit aralıklı olduğu için $c_a = 0$'dır. Bu formül $\rho \to 1$ iken doğruya yaklaşır. Hafif yükte
+ise bir üst sınırdır: gerçek bekleme sıfıra yakınken bile pozitif bir değer verir.
+
+\textbf{Krämer--Langenbach-Belz (KLB).} Düzenli gelişler ($c_a < 1$) için Kingman'a bir düzeltme çarpanı
+eklenir \cite{klb1976}:
+\[
+  W_\text{KLB} = W_\text{K}\cdot\exp\!\left(-\frac{2(1-\rho)(1-c_a^2)^2}{3\rho(c_a^2 + c_s^2)}\right).
+\]
+$c_a = 0$ konunca çarpan $\exp\bigl(-2(1-\rho)/(3\rho c_s^2)\bigr)$ olur. Bu çarpan, hafif yükte beklemenin
+neredeyse sıfır olmasını yakalar.
+
+\textbf{Lindley özyinelemesi.} Kingman ve KLB, kararlı durum (sonsuz süre) için yaklaşık formüllerdir.
+Seçici ise sonlu bir koşuyu doğrudan benzetir. $m$. mesajın beklemesi, öncekinin beklemesi ve servisi
+gelişler arası süreyi aştığı kadardır:
+\begin{equation}
+  W_1 = 0, \qquad W_{m+1} = \max\bigl(0,\; W_m + \Ss_m - BT_s\bigr) .
+  \label{eq:lindley}
+\end{equation}
+Servis süreleri (\ref{eq:S}) dağılımından çekilir. Seçicide 20 bağımsız koşu ve koşu başına 5000 mesaj
+kullanılır. Kuyruk, ölçülen servis örneklerinden değil, model dağılımından hesaplanır. Bunun nedeni, koşul
+başına 30 ölçümün, yük 1'e yakınken ortalama beklemeyi güvenilir vermeye yetmemesidir.
+
+\textbf{Kuyruk dahil deadline.} Batch'in en yeni $j$ okuması ($j = 1,\dots,B$), $(j-1)T_s + W + \Ss \le \Delta$
+koşulunu sağladığı sürece zamanındadır. Buna göre bir mesajın zamanında teslim edilen okuma sayısı:
+\[
+  \min\!\Bigl(B,\; \max\Bigl(0,\; \Bigl\lfloor \frac{\Delta - W - \Ss}{T_s} \Bigr\rfloor + 1\Bigr)\Bigr).
+\]
+Teslim edilmeyen mesajın okumaları geç sayılır. Zamanında teslim oranı, Monte Carlo örnekleri üzerinden
+ortalamadır.
+
+\subsection{Enerji modeli}
+
+Sensörün mesaj başına enerjisi iki kalemdir: radyo ve imzalama.
+
+\textbf{Radyo.} Bir denemede havaya çıkan byte'lar şunlardır:
+\begin{itemize}
+  \item mesajın kendisi;
+  \item her parçada PHY (6), MAC (11) ve bizim başlığımız (13);
+  \item 6LoWPAN parça başlıkları: ilki 4, sonrakiler 5 byte; tek parçalık mesajda yoktur \cite{rfc4944}.
+\end{itemize}
+Toplam:
+\begin{equation}
+  b_\text{den}(n) = Bd + s + 30\,n + \begin{cases} 4 + 5(n-1), & n > 1\\ 0, & n = 1 \end{cases}
+  \label{eq:bytes}
+\end{equation}
+
+Teslim edilen her mesajda sensör bir ACK alır. ACK'in havadaki boyutu $b_\text{ack} = 6 + 6 + 11 = 23$
+byte'tır. Kaybolan ACK'ler sensöre hiç ulaşmaz. Buna göre radyo enerjisi:
+\begin{equation}
+  E_\text{radyo} = \Es[\min(N,K)]\; b_\text{den}(n)\; E_\text{tx} + P_\text{b}\; b_\text{ack}\; E_\text{rx} .
+  \label{eq:eradio}
+\end{equation}
+
+\textbf{İmzalama.} Mesaj bir kez imzalanır:
+\[
+  E_\text{imza} = C_\text{sign}\, E_\text{cyc} .
+\]
+
+\textbf{Sabitler.} Cihaz değerleri veri sayfalarından alındı:
+\begin{itemize}
+  \item STM32F407: 168~MHz'de 40~mA, 3,3~V \cite{stm32f407}. Buradan
+        $E_\text{cyc} = 40~\text{mA}\cdot 3{,}3~\text{V}/168~\text{MHz} \approx 0{,}786$~nJ.
+  \item CC2420: 0~dBm'de gönderme 17,4~mA, alma 18,8~mA \cite{cc2420}. Bir byte 250~kbit/s'te $32$~µs sürer.
+        Buradan $E_\text{tx} \approx 1{,}837$~µJ/byte ve $E_\text{rx} \approx 1{,}985$~µJ/byte.
+\end{itemize}
+
+\textbf{Okuma başına enerji.} Seçicinin hedefi okuma başına enerjidir:
+\begin{equation}
+  E_\text{okuma} = \frac{1}{B}\sum_n \pi_n \bigl(E_\text{radyo}(n) + E_\text{imza}\bigr) .
+  \label{eq:eread}
+\end{equation}
+
+Bu hedefe ACK beklerken alıcıyı açık tutmanın enerjisi dahil değildir. O kalem ayrı bir hedef olarak
+hesaplandı (Bölüm~\ref{sec:sonuclar}).
+
+\subsection{Uygulanabilirlik kısıtları}
+
+Bir aday, yani (uygulama, $B$) çifti, aşağıdaki beş kısıtın hepsini sağlıyorsa uygulanabilirdir:
+\begin{enumerate}
+  \item \textbf{Güvenlik:} NIST kategorisi $\ge$ taban.
+  \item \textbf{RAM:} imzalama stack'i $+ Bd + s_\text{max} + h + f \le$ bütçe. İmza, yeniden gönderim için
+        saklanır. Uzunluğu değişkense tampon üst sınıra göre ayrılır. Gizli anahtarın flash'ta durduğu
+        varsayılır.
+  \item \textbf{Kararlılık:} $\rho < 1$.
+  \item \textbf{Başarı:} $P_\text{b} \ge 0{,}99$.
+  \item \textbf{Deadline:} okumaların en az \%99'u kuyruk dahil $\Delta$ içinde teslim edilir.
+\end{enumerate}
+
+\subsection{Seçici}
+\label{sec:secici}
+
+Aday kümesi beş batch boyutuyla altı uygulamanın çarpımıdır; toplam 30 aday. Uygulamalar şunlardır:
+\begin{itemize}
+  \item Falcon-padded-512: m4f;
+  \item ML-DSA-44: m4f ve düşük bellekli m4fstack;
+  \item ML-DSA-65: m4f ve düşük bellekli m4fstack;
+  \item SLH-DSA-SHA2-128s: clean.
+\end{itemize}
+Ed25519 kuantuma dayanıklı olmadığı için aday değildir; yalnızca referanstır.
+
+Seçici, beş kısıtı sağlayan adaylar içinde (\ref{eq:eread})'yi en küçük yapan adayı seçer:
+\begin{equation}
+  (\text{alg}^*, B^*) = \arg\min_{\text{uygulanabilir}} E_\text{okuma} .
+  \label{eq:select}
+\end{equation}
+Uygulanabilir aday yoksa sonuç ``uygun seçenek yok''tur. Bu durumda hangi kısıtın tek başına kaldırılmasının
+bir çözüm açacağı da raporlanır.
+
+Deadline kontrolü (Lindley ve Monte Carlo) tek pahalı adımdır. Bu adım yalnızca diğer kısıtları sağlayan
+adaylara uygulanır. Sensör sürümünde adaylar enerjiye göre sıralanır ve deadline kontrolü en ucuzdan başlayıp
+ilk uygun aday bulununca durur. Sonuç, hepsini hesaplayıp en ucuzunu almakla aynıdır.
