@@ -1,1 +1,41 @@
-% (yazılacak)
+% Sonuç. Araştırma sorularına kısa yanıtlar; sayılar önceki bölümlerden.
+\section{Sonuç}
+\label{sec:sonuc}
+
+Bu çalışmada bir IoT sensörünün okumalarını post-kuantum imzayla batch hâlinde imzalayıp kayıplı, küçük
+çerçeveli bir bağlantı üzerinden göndermesi incelendi. Araştırma sorularına verilen yanıtlar şunlardır.
+
+\textbf{RQ1.} İmza boyutu, parça sayısı aracılığıyla başarıyı ve enerjiyi belirliyor. Kategori~1 tabanında
+düşük kayıpta ML-DSA-44, yüksek kayıpta Falcon daha az enerji harcıyor. Geçiş noktası senaryoya ve gecikmeye
+göre \%0,25 ile \%3,5 arasında. Kayıp \%15 ve üstündeyken incelenen hiçbir senaryoda uygun seçenek kalmıyor.
+SLH-DSA-SHA2-128s, bu cihazda imzalaması yaklaşık 45,6~s sürdüğü için hiç seçilmiyor.
+
+\textbf{RQ2.} Analitik model, 2256 koşuluk ölçümü gecikmeye uydurulmuş parametre olmadan açıklıyor:
+\begin{itemize}
+  \item başarı oranında $R^2 = 0{,}992$;
+  \item kuyruk hariç gecikmede $R^2 = 0{,}976$;
+  \item uzun kuyruk koşularında, kararlı duruma ulaşan koşullarda Lindley yöntemiyle $R^2 = 0{,}947$.
+\end{itemize}
+Model, $\rho$ 1'e çok yakınken kısa koşuların ortalama beklemesini güvenilir tahmin edemiyor. Bu, kısa
+koşunun kendisinin oynak olmasından kaynaklanıyor.
+
+\textbf{RQ3.} Seçici, $B = 1$'e göre okuma başına enerjiyi yaklaşık \%85 azaltıyor. ML-DSA-44 $B = 10$ gibi iyi
+bir sabit seçime göre enerji kazandırmıyor, ama o seçimin kısıtları bozduğu 128 durumdan 82'sinde sistemi
+çalışır tutuyor. Karar ağacı, öğretmeninin yerini tutmadı; bu olumsuz bir bulgu. Analitik seçici ise
+Cortex-M4'te 2.021 byte flash ve 3.000 byte statik RAM ile çalışabiliyor ve Python sürümüyle aynı seçimleri
+yapıyor. 10.000 Monte Carlo örneğiyle tipik bir seçimin maliyeti, bir ML-DSA-44 imzalamasının \%37--75'i.
+
+\textbf{RQ4.} RAM kısıtı imzalamadan geliyor; doğrulama 16~KB'de hiçbir seçimi engellemiyor. 16~KB'de Falcon
+sığmadığı için taban~1'de 57 durum daha çözümsüz kalıyor. Kalan durumlarda düşük bellekli ML-DSA kullanılmak
+zorunda kalındığı için enerji ortalama \%34,7 artıyor.
+
+\textbf{RQ5.} Kayıp enjekte eden bir saldırgan, taban~1'de uyarlamalı sensörü saldırı süresinin
+\%85--90'ında kategori~1'e indirebiliyor. Bu sonuç gerçek soketler üzerinde ve ağsız benzetimde aynı çıktı.
+Savunmanın asıl unsuru, sensörde ve ağ geçidinde uygulanan güvenlik tabanıdır. Histerezis salınımı azaltıyor,
+ama inişi engellemiyor. Enerji sınırı, taban~2'de enerji saldırısını sınırlı bir okuma kaybına çeviriyor.
+Kimlikli ACK, tazelik kontrolü ve iki tamponlu birleştirici, denenen protokol saldırılarını etkisiz bıraktı.
+Bu önlemlerin hesaplanan maliyeti okuma başına ortalama \%0,19.
+
+Bütün cihaz değerleri literatür ve veri sayfalarından alındı. Ağ, bağımsız kayıplı bir emülasyondu. Bu yüzden
+bulguların gerçek bir kart ve gerçek bir radyo bağlantısı üzerinde doğrulanması, bu çalışmanın en önemli
+devamıdır.
