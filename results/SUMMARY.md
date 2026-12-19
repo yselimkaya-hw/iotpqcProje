@@ -256,8 +256,6 @@ Stres, taban 1, ≥ 64 KB'de çözümsüz koşullar: p ≥ %10'un hepsi (24); p 
 **Cihaz ve enerji**
 - Cihaz değerleri gerçek ölçüm değildir: imzalama cycle'ı ve stack'i pqm4'ten, akımlar STM32F407 ve CC2420
   datasheet'lerinden alındı. Stack değerleri QEMU'da doğrulandı (bölüm 8); süre ve enerji için gerçek kart gerekir.
-- pqm4'ün geçici FN-DSA sürümü ile ağ geçidindeki liboqs Falcon'u karşılıklı çalışmaz: sensör firmware'i ve
-  ağ geçidi aynı sürümü kullanmalıdır. Model için yalnızca boyut ve süre kullanıldığından sonuçlar etkilenmez.
 - pqm4 cycle'ları 24 MHz'de, flash beklemesi olmadan ölçülmüş; 168 MHz'de gerçek süre daha uzun olabilir.
 - Falcon'un cycle değeri geçici bir FN-DSA sürümünden ve yalnızca 10 çalıştırmadan geliyor. Falcon'un
   enerjisinin çoğu imzalama olduğu için geçiş noktaları bu değere duyarlıdır.
@@ -268,6 +266,21 @@ Stres, taban 1, ≥ 64 KB'de çözümsüz koşullar: p ≥ %10'un hepsi (24); p 
 - Ağ, netem ile emüle edildi: CSMA/CA ve çerçeve çakışması yok. Kayıplar bağımsız, patlamalı kayıp yok.
 - Zaman aşımı (2D + 50 ms) CoAP'a göre kısa. CoAP tarzı zaman aşımıyla duyarlılık analizi yapılmadı.
 - Deadline'lar varsayımdır. Yalnızca 32 byte'lık okuma, K = 10 ve 250 kbit/s incelendi.
+
+**Güvenlik ve protokol** (kod okunarak bulundu; ölçümlerin protokolünde düzeltilmedi, demo sürümünde ele alınacak)
+- **ACK taklit edilebilir.** ACK yalnızca tür, mesaj ID ve deneme numarası taşır (`protocol.pack_ack`); kimliği
+  doğrulanmaz. Mesaj ID'sini gören biri sahte ACK göndererek sensöre mesajın ulaştığını sandırabilir (veri kaybı)
+  ya da ACK'leri seçerek kayıp tahminini istediği gibi yönlendirebilir. Önlem: HMAC'li ACK (bölüm 10).
+- **Tek sahte parça birleştirmeyi sıfırlar.** Birleştirici tek tamponludur: başka mesaj ya da deneme numaralı tek
+  bir parça, o ana kadar gelen parçaları sildirir. Saldırgan deneme başına bir küçük paketle bütün mesajı
+  düşürebilir; bu, ön benzetimdeki hedefli saldırının ucuz bir yoludur. Önlem: parçaların kimliğini doğrulamak
+  (parça başına ek byte) ya da birden çok tampon; maliyeti hesaplanmadı.
+- **Eski mesaj yeniden kabul edilir.** Ağ geçidinde tazelik kontrolü yoktur: kaydedilmiş, geçerli imzalı bir mesaj
+  tekrar gönderilirse yine kabul edilir. Önlem: imzalı mesaj ID'sinin sensör başına artması şartı (bölüm 10).
+- **Falcon sürüm uyumsuzluğu.** Sensörün imzalama süresi ve stack'i pqm4'ün geçici FN-DSA sürümünden, ağ geçidinin
+  doğrulaması liboqs Falcon-padded-512'den geliyor; ikisi karşılıklı çalışmaz (biri ötekinin imzasını doğrulamaz).
+  Model yalnızca imza boyutunu (ikisinde de 666 byte) ve süreleri kullandığı için sonuçlar etkilenmez, ama gerçek
+  bir sistemde sensör ve ağ geçidi aynı sürümü kullanmalıdır. Ağ ölçümleri liboqs ile imzalanıp doğrulandı.
 
 **Ölçüm ve model**
 - Sabit uzunluklu Falcon ağda yalnızca 8 noktada doğrulandı (bölüm 2); geniş doğrulama değişken uzunlukla yapıldı.
