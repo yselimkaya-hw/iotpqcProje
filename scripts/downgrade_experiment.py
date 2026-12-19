@@ -90,6 +90,15 @@ def repeat_conditions(exp: dict) -> list[dict]:
     return [{**c, "seed": s, "id": f"{c['id']}_s{s}", "condition": c["id"]} for c in base for s in r["seeds"]]
 
 
+def rerun_conditions(exp: dict, ids: list[str], copies: int) -> list[dict]:
+    """Ana deneydeki koşuların, aynı seed'le yeniden koşusu. Kimlik: koşul + _k<kopya>."""
+    by_id = {c["id"]: c for c in conditions(exp)}
+    unknown = [i for i in ids if i not in by_id]
+    if unknown:
+        raise SystemExit(f"bilinmeyen koşul: {', '.join(unknown)}")
+    return [{**by_id[i], "id": f"{i}_k{k + 1}", "condition": i} for i in ids for k in range(copies)]
+
+
 def mean_sd(values: list[float]) -> tuple[float, float]:
     return statistics.fmean(values), (statistics.stdev(values) if len(values) > 1 else 0.0)
 
@@ -125,6 +134,22 @@ def repeat_report(cfg: dict, exp: dict) -> list[dict]:
                     row[f"{k}_{mode}_tek_kosu"] = float(table[cond][k])
             m, sd = simulated[cond][k]
             row[f"{k}_benzetim"], row[f"{k}_benzetim_sd"] = round(m, 2), round(sd, 2)
+        # Payda kontrolü: ölçümde oranın paydası aynı koşunun saldırısız evresidir (ilk 60 s), benzetimde
+        # saldırısız bir koşunun aynı penceresi. Ortak payda olarak benzetimin saldırısız enerjisi alınır.
+        calm_sim = simulated[cond]["energy_calm_mj"][0]
+        row["energy_calm_mj_benzetim"] = round(calm_sim, 3)
+        row["energy_attack_mj_benzetim"] = round(simulated[cond]["energy_attack_mj"][0], 3)
+        for mode, mine in runs.items():
+            own = [r for r in mine if r["condition"] == cond]
+            if not own:
+                continue
+            normal = [float(r["energy_normal_mj"]) for r in own]
+            attack = [float(r["energy_attack_mj"]) for r in own]
+            common = [a / calm_sim for a in attack]
+            for name, values in (("energy_normal_mj", normal), ("energy_attack_mj", attack),
+                                 ("energy_ratio_ortak_payda", common)):
+                m, sd = mean_sd(values)
+                row[f"{name}_{mode}"], row[f"{name}_{mode}_sd"] = round(m, 3), round(sd, 3)
         rows.append(row)
     return rows
 
@@ -183,7 +208,9 @@ def simulate(cfg: dict, exp: dict, matrix: list[dict]) -> dict[str, dict]:
                          "energy_ratio": attacked["energy_mj"] / calm["energy_mj"],
                          "lost_pct": attacked["lost_pct"],
                          "late_pct": attacked["late_pct"] - attacked["lost_pct"],   # yalnızca geç
-                         "recovery_s": attacked["recovery_s"]})
+                         "recovery_s": attacked["recovery_s"],
+                         # mutlak değerler (okuma başına, mJ): oranı ortak paydayla kıyaslamak için
+                         "energy_attack_mj": attacked["energy_mj"], "energy_calm_mj": calm["energy_mj"]})
         out[c["id"]] = {k: (statistics.fmean(r[k] for r in runs), statistics.stdev(r[k] for r in runs))
                         for k in runs[0]}
     return out
@@ -223,11 +250,17 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--report-only", action="store_true")
     parser.add_argument("--repeat", action="store_true", help="tekrarlı ölçüm (config: repeat)")
+    parser.add_argument("--rerun", default="", help="ana deneyden virgülle ayrılmış koşullar, aynı seed'le")
+    parser.add_argument("--copies", type=int, default=2, help="--rerun: koşul başına kopya")
     args = parser.parse_args()
     exp = yaml.safe_load(CONFIG.read_text())
     cfg = demo.load_config()
-    out_dir = ROOT / "results" / f"downgrade_{args.mode}{'_tekrar' if args.repeat else ''}"
-    all_conditions = repeat_conditions(exp) if args.repeat else conditions(exp)
+    suffix = "_tekrar" if args.repeat else "_yeniden" if args.rerun else ""
+    out_dir = ROOT / "results" / f"downgrade_{args.mode}{suffix}"
+    if args.rerun:
+        all_conditions = rerun_conditions(exp, args.rerun.split(","), args.copies)
+    else:
+        all_conditions = repeat_conditions(exp) if args.repeat else conditions(exp)
     todo = [c for c in all_conditions if not (out_dir / c["id"] / "ozet.json").exists()]
 
     if args.mode == "netns":
@@ -250,8 +283,19 @@ def main() -> None:
     for c in all_conditions:
         path = out_dir / c["id"] / "ozet.json"
         if path.exists():
-            extra = {"condition": c["condition"]} if args.repeat else {}
+            extra = {"condition": c["condition"]} if (args.repeat or args.rerun) else {}
             measured.append({"id": c["id"], **extra, **json.loads(path.read_text())})
+    if args.rerun:
+        write_csv(ROOT / "results" / f"downgrade_rerun_{args.mode}.csv", measured)
+        first = {r["id"]: r for r in csv.DictReader(open(ROOT / "results" / f"downgrade_experiment_{args.mode}.csv"))}
+        for m in measured:
+            f = first[m["condition"]]
+            print(f"{m['id']:<44} taban altı %{m['below_floor_pct']} (ilk koşu %{f['below_floor_pct']}), "
+                  f"enerji {m['energy_ratio']}x ({f['energy_ratio']}x), değişim {m['changes']} ({f['changes']}), "
+                  f"gecikme en çok {m['relay_lag_max_ms']} ms ({f['relay_lag_max_ms']} ms)")
+        if args.mode == "netns":
+            runner.give_back(out_dir)
+        return
     if args.repeat:
         if measured:
             write_csv(ROOT / "results" / f"downgrade_repeat_{args.mode}.csv", measured)

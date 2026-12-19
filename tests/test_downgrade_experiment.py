@@ -62,3 +62,11 @@ def test_repeat_conditions_cover_cap_and_hysteresis_with_each_seed():
     assert len({c["id"] for c in r}) == len(r)
     main_seeds = {c["seed"] for c in D.conditions(exp)}
     assert not main_seeds & {c["seed"] for c in r}          # ana deneyin seed'leriyle çakışmaz
+
+
+def test_rerun_keeps_original_seed():
+    exp = experiment_config()
+    first = {c["id"]: c for c in D.conditions(exp)}
+    r = D.rerun_conditions(exp, ["darbeli_taban1_sinir5_histacik"], copies=2)
+    assert [c["id"] for c in r] == ["darbeli_taban1_sinir5_histacik_k1", "darbeli_taban1_sinir5_histacik_k2"]
+    assert {c["seed"] for c in r} == {first["darbeli_taban1_sinir5_histacik"]["seed"]}

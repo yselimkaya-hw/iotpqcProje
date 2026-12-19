@@ -353,9 +353,14 @@ Sonuçlar:
         gecikmesi 13,5~ms olan bir koşu ise normal bir değer verdi (\%80,8). Bu nedenle düşük değerler
         zamanlamaya bağlanamıyor; o iki seed'in kayıp dizisinden de kaynaklanabilir. Hangisi olduğu, o seed'lerle
         (7011, 7012) netns'te yeniden koşarak ayrılabilir; bu yapılmadı.
-  \item \textbf{Loopback tekrarlarında enerji oranı benzetimden düşük:} $1{,}55$--$1{,}57$, benzetim $1{,}82$.
-        Tek koşuluk ölçümde loopback'te 1,71--1,84 idi. Düşük oranlar, saldırısız evrede nominal seçimde
-        kalınmayan koşularda görülüyor (ör.\ seed 7104'te saldırısız evrenin \%78 ve \%58'i nominal seçimde;
-        enerji oranı 1,48 ve 1,37). netns tekrarlarında saldırısız evre her koşuda tamamen nominal seçimdeydi.
-        Oranın paydası saldırısız evre olduğu için bu fark paydadan geliyor olabilir.
+  \item \textbf{Loopback tekrarlarında enerji oranı benzetimden düşük çıktı} ($1{,}55$--$1{,}57$, benzetim $1{,}82$),
+        \textbf{ve bu farkın büyük kısmı paydadan geliyor.} Ölçümde oranın paydası aynı koşunun saldırısız
+        evresidir; benzetimde saldırısız bir koşunun aynı penceresi. Loopback tekrarlarında saldırısız evrenin
+        okuma başına enerjisi $1{,}21$--$1{,}28$~mJ, benzetimde $1{,}10$~mJ (netns'te $1{,}12$~mJ). Saldırı
+        penceresinin enerjisi ise benzetime yakın: $1{,}90$--$1{,}97$~mJ, benzetimde $2{,}00$~mJ. Ortak payda
+        (benzetimin saldırısız enerjisi) kullanılınca loopback oranı $1{,}72 \pm 0{,}11$ ve $1{,}78 \pm 0{,}13$
+        olur. Fark 0,25--0,27 kattan 0,04--0,10 kata iner; kalan fark bir standart sapmadan küçüktür. Saldırısız
+        evrenin pahalı olması, o evrede nominal seçimde kalınmamasından kaynaklanıyor (ör.\ seed 7104'te
+        saldırısız evrenin \%78 ve \%58'i nominal seçimde; saldırısız enerji 1,42 ve 1,56~mJ). netns
+        tekrarlarında saldırısız evre her koşuda tamamen nominal seçimdeydi.
 \end{itemize}

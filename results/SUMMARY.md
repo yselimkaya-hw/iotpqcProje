@@ -683,10 +683,19 @@ Kaybolan okuma bütün tekrarlarda %0.
   gecikmesi 6,6 ve 12,2 ms; tekrarlarda en çok 5,2 ms. Ama aynı turda 13,5 ms gecikmeli bir koşu normal sonuç
   verdi (%80,8). Düşük değerler zamanlamaya bağlanamıyor; o seed'lerin (7011, 7012) kayıp dizisinden de
   gelebilir. Ayırmak için o seed'lerle netns'te yeniden koşmak gerekir (yapılmadı).
-- **Loopback tekrarlarında enerji oranı benzetimden düşük** (1,55-1,57; benzetim 1,82; tek koşuda 1,71-1,84).
-  Düşük oranlar saldırısız evrede nominal seçimde kalınmayan koşularda (seed 7104: saldırısız evrenin %78 ve
-  %58'i nominalde; oran 1,48 ve 1,37). netns tekrarlarında saldırısız evre her koşuda tamamen nominaldeydi.
-  Fark oranın paydasından geliyor olabilir.
+- **Loopback tekrarlarında enerji oranı benzetimden düşük** (1,55-1,57; benzetim 1,82; tek koşuda 1,71-1,84);
+  **farkın büyük kısmı paydadan geliyor.** Okuma başına enerji (mJ):
+
+  | | saldırısız | saldırı | kendi oranı | ortak paydayla oran |
+  |---|---|---|---|---|
+  | benzetim | 1,103 | 2,003 | 1,82 | 1,82 |
+  | netns | 1,115 | 2,00-2,01 | 1,80 | 1,81-1,82 |
+  | loopback | 1,21-1,28 | 1,90-1,97 | 1,55-1,57 | 1,72 ± 0,11 / 1,78 ± 0,13 |
+
+  Ortak payda = benzetimin saldırısız enerjisi. Fark 0,25-0,27 kattan 0,04-0,10 kata iniyor (bir standart
+  sapmadan küçük). Loopback'te saldırısız evre pahalı, çünkü o evrede nominal seçimde kalınmayan koşular var
+  (seed 7104: %78 ve %58 nominalde; saldırısız enerji 1,42 ve 1,56 mJ). netns'te saldırısız evre hep nominaldeydi.
+  Sütunlar `results/downgrade_repeat_comparison.csv` içinde (`energy_*`, `energy_ratio_ortak_payda_*`).
 
 Dayanak: `results/downgrade_repeat_netns.csv`, `results/downgrade_repeat_loopback.csv`,
 `results/downgrade_repeat_comparison.csv`; ham koşular `results/downgrade_<mod>_tekrar/`.
