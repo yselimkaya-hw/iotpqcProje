@@ -5,8 +5,17 @@
 
 \subsection{Ağ emülasyonu}
 
-Ölçümler tek bir Linux bilgisayarda yapıldı. Sensör ve ağ geçidi ayrı ağ ad alanlarında (network namespace)
-çalışan Python programlarıdır. İki ad alanı bir veth çiftiyle bağlandı. Her iki veth arayüzüne ayrı bir netem
+\textbf{Deney bilgisayarı.} Ölçümler tek bir Linux bilgisayarda yapıldı:
+\begin{itemize}
+  \item işlemci: Intel Core i5-10300H (2,5~GHz, en çok 4,5~GHz);
+  \item 4 fiziksel çekirdek, 8 iş parçacığı;
+  \item 16~GB RAM;
+  \item işletim sistemi: Arch Linux, Linux çekirdeği 7.3.8;
+  \item Python 3.14.10, iproute2 7.3.0 (\texttt{tc}), liboqs 0.17.0.
+\end{itemize}
+Bu sürümler bütün ölçümler boyunca değişmedi.
+
+\textbf{Ad alanları ve netem.} Sensör ve ağ geçidi ayrı ağ ad alanlarında (network namespace) çalışan Python programlarıdır. İki ad alanı bir veth çiftiyle bağlandı. Her iki veth arayüzüne ayrı bir netem
 kuyruğu kuruldu \cite{netem}; böylece kayıp her iki yönde ayrı ayrı uygulandı. netem ayarları şunlardır:
 \begin{itemize}
   \item tek yön gecikme $D$;
@@ -78,7 +87,7 @@ Tablo~\ref{tab:kampanyalar}'da yedi kampanya listelenmiştir. Toplam 2256 koşu 
 
 \begin{table}[t]
 \centering
-\caption{Ölçüm kampanyaları. Toplam 2256 koşu, 226.500 mesaj.}
+\caption[Ölçüm kampanyaları]{Ölçüm kampanyaları. Toplam 2256 koşu, 226.500 mesaj.}
 \label{tab:kampanyalar}
 \begin{tabular}{@{}p{0.40\columnwidth}rrp{0.28\columnwidth}@{}}
 \toprule
@@ -106,7 +115,7 @@ kullanım aralığından seçildi \cite{rfc5673}. Deadline'lar bu çalışmanın
 
 \begin{table}[t]
 \centering
-\caption{Senaryolar. Deadline'lar varsayımdır.}
+\caption[Senaryolar]{Senaryolar. Deadline'lar varsayımdır.}
 \label{tab:senaryolar}
 \begin{tabular}{@{}lrr@{}}
 \toprule
@@ -140,7 +149,7 @@ sayfalarından alındı \cite{stm32f407,cc2420}. Bu değerlerin hiçbiri bu çal
 
 \begin{table}[t]
 \centering
-\caption{İmza uygulamaları (Cortex-M4, pqm4). Kat.: NIST güvenlik kategorisi \cite{fips204,fips205}. Stack: imzalama, anahtar ve mesaj tamponları hariç.}
+\caption[İmza uygulamaları (Cortex-M4, pqm4)]{İmza uygulamaları (Cortex-M4, pqm4). Kat.: NIST güvenlik kategorisi \cite{fips204,fips205}. Stack: imzalama, anahtar ve mesaj tamponları hariç.}
 \label{tab:cihaz}
 \begin{tabular}{@{}lrrrr@{}}
 \toprule
@@ -152,7 +161,7 @@ ML-DSA-44 m4fstack & 2 & 2420 & 8.927.957 & 5.020 \\
 ML-DSA-65 m4f & 3 & 3309 & 6.193.171 & 68.872 \\
 ML-DSA-65 m4fstack & 3 & 3309 & 17.242.683 & 6.556 \\
 SLH-DSA-SHA2-128s clean\textsuperscript{b} & 1 & 7856 & 7.657.558.168 & 2.556 \\
-Ed25519 (referans) & 0 & 64 & 496.039 & -- \\
+Ed25519 (referans) & -- & 64 & 496.039 & -- \\
 \bottomrule
 \end{tabular}
 \\[2pt]

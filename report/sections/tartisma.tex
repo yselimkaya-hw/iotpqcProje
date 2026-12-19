@@ -36,11 +36,25 @@ maliyet modelin kendisi değil, deadline için yapılan Monte Carlo benzetimidir
 
 \textbf{Uyarlama bir saldırı yüzeyi açıyor.} Kayıba göre algoritma değiştiren bir sensör, kaybı kontrol eden
 saldırgana bir kaldıraç verir. Saldırgan imzaya dokunmadan, yalnızca paket düşürerek sensörü taban~1'de
-saldırı süresinin \%85--90'ında Falcon'a indirebiliyor.
+saldırı süresinin \%85--90'ında Falcon'a indirebiliyor (stres senaryosundaki gerçek ağ deneyi).
 
 Bu iniş tek başına bir kırılma değildir: Falcon-512 de NIST kategori~1 güvenliğindedir. Ancak sistemin
-güvenlik düzeyi, en zayıf kabul edilen algoritmayla belirlenir. Kategori~1 kabul edilebilir değilse taban~2
-gerekir. Taban~2 inişi engelliyor; bedeli enerji ve geç kalan okumalardır.
+güvenlik düzeyi, en zayıf kabul edilen algoritmayla belirlenir.
+
+% TASLAK: bu paragraf yazar tarafından düzenlenecek.
+İnişin etkisi kayıtların nasıl kullanıldığına bağlıdır. Ağ geçidi kategori~1'i kabul ediyorsa ve kayıtlar
+yalnızca geldikleri anda doğrulanıyorsa anlık güvenlik değişmez. Ancak kayıtlar sonradan doğrulanacaksa
+(Bölüm~\ref{sec:motivasyon}'deki üçüncü gerekçe), saldırı süresince kategori~1 ile imzalanan kayıtların uzun
+vadeli bütünlüğü düşer. Daha önemlisi, hangi kayıtların zayıf imzalanacağını saldırgan belirler: kaybı
+istediği aralıkta artırarak seçtiği bir olayın kayıtlarını kategori~1'e düşürebilir. Bu, rastgele kayıpla
+oluşan inişlerden farklı olarak hedefli bir zayıflatmadır.
+
+Kategori~1 kabul edilebilir değilse taban~2 gerekir. Taban~2 inişi engelliyor; bedeli enerji ve geç kalan
+okumalardır ve büyüklüğü senaryoya bağlıdır. Endüstriyel senaryodaki ön benzetimde (temel kayıp \%1, saldırıda
+\%6) sürekli saldırı enerjiyi sınırsız politikada 12 katına çıkardı. Stres senaryosundaki gerçek ağ
+deneyinde (\%0,5 / \%3) artış 1,6--1,9 kat oldu, ama okumaların \%10--24'ü geç kaldı. Fark, saldırı kaybının
+ve okuma aralığının farklı olmasından geliyor: kısa okuma aralığında küçük batch'ler kararsız olduğu için
+sensör pahalı seçimlere inemiyor (Bölüm~\ref{sec:guv-gercek}).
 
 \textbf{Histerezis bir güvenlik önlemi değildir.} Histerezis salınımı azaltıyor. Ancak sürekli bir saldırıda
 yalnızca küçük bir gecikme ekliyor ve tabanın altında geçen süreyi değiştirmiyor. Downgrade'e karşı koruma,
@@ -70,8 +84,11 @@ sınırlılıklar dikkate alınmalıdır.
         enerji ortalama \%34,7 artıyor. Taban~1 ve 2 için 64~KB yeterli.
   \item \textbf{Güvenlik tabanını hem sensörde hem ağ geçidinde uygulayın.} Taban yalnızca sensörde olursa,
         tabanın altındaki imzayı kabul eden bir ağ geçidi bütün sistemi o düzeye indirir.
-  \item \textbf{Uygun seçenek kalmadığında enerjiyi sınırlayın.} Benzetimde 5$\times$ sınır makul bir orta
-        nokta oldu. 2$\times$ sınır deadline'ı bozdu, sınırsız politika ise enerjiyi 12 katına çıkardı.
+  \item \textbf{Uygun seçenek kalmadığında enerjiyi sınırlayın.} Endüstriyel senaryodaki ön benzetimde (temel
+        kayıp \%1, saldırıda \%6) 5$\times$ sınır makul bir orta nokta oldu. 2$\times$ sınır deadline'ı bozdu,
+        sınırsız politika ise enerjiyi 12 katına çıkardı. Stres senaryosundaki gerçek ağ deneyinde (\%0,5 /
+        \%3) enerji en çok 3,05 katına çıktığı için 5$\times$ sınır hiç devreye girmedi; sınırın ne kadar
+        gerekli olduğu senaryoya ve saldırı kaybına bağlıdır.
   \item \textbf{ACK'leri doğrulayın, tazelik kontrolü yapın ve birden çok birleştirme tamponu kullanın.}
         Hesaplanan maliyetleri, enerji modelindeki diğer kalemlerin yanında küçüktür.
   \item \textbf{Kategori düşüşlerini kaydedin.} Taban~1'de çalışmak zorunluysa, sensörün ne zaman ve ne kadar

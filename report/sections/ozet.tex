@@ -17,14 +17,22 @@ noktası \%2,125 kayıptır. Kayıp \%15 ve üstündeyken hiçbir senaryoda uygu
 
 Seçimleri öğrenen küçük bir karar ağacı, öğretmeninin yerini tutmadı; bu olumsuz bir bulgu olarak
 raporlanıyor. Buna karşılık analitik seçicinin kendisi Cortex-M4'te 2.021 byte flash ve 3.000 byte statik
-RAM ile çalışabiliyor. QEMU komut sayımına göre, 10.000 Monte Carlo örneğiyle tipik bir seçim maliyeti bir
-ML-DSA-44 imzalamasının \%37--75'i kadar.
+RAM ile çalışabiliyor. QEMU komut sayımına göre seçimin maliyeti, bir ML-DSA-44 imzalamasına oranla üç
+parçada özetlenebilir: analitik kısım \%0,2--0,4; deadline kontrolündeki Monte Carlo benzetimi (10.000 örnek)
+tipik bir seçimde \%37--75. Seçim her mesajda değil, yalnızca kayıp ya da gecikme tahmini değiştiğinde
+yeniden yapıldığı için saldırısız durumda mesaj başına ortalama maliyet \%6--11'dir.
 
-Son olarak, kayıp enjekte ederek uyarlamalı seçiciyi kategori~1'e indirmeye çalışan bir saldırgan
-incelendi. Gerçek soketler üzerinde yapılan deneyde saldırgan, taban~1'de saldırı süresinin yaklaşık
-\%85--90'ında sensörü Falcon'a indirebildi. Taban~2 bu inişi engelledi; bedeli, enerjinin 1,6--1,9 katına
-çıkması ve okumaların \%10--24'ünün geç kalması oldu. Aynı deney netem'li ağ ad alanlarında da yapıldı;
-sonuçlar aynı yönde çıktı. Kimlikli ACK, tazelik kontrolü ve iki tamponlu
+Son olarak, kayıp enjekte ederek uyarlamalı seçiciyi kategori~1'e indirmeye çalışan bir saldırgan iki
+benzetimle incelendi. Ağsız ön benzetim endüstriyel senaryoda (temel kayıp \%1, saldırıda \%6), gerçek
+soketler üzerindeki karşılaştırma ise zamanı hızlandırmak için stres senaryosunda (temel kayıp \%0,5,
+saldırıda \%3) yapıldı. Stres senaryosundaki gerçek ağ deneyinde saldırgan, taban~1'de saldırı süresinin
+yaklaşık \%85--90'ında sensörü Falcon'a indirebildi. Taban~2 bu inişi iki senaryoda da engelledi, ama bedeli
+senaryoya bağlı çıktı. Endüstriyel senaryoda sürekli saldırı altında uygun seçenek kalmayınca sınırsız yedek
+kural okuma başına enerjiyi 12 katına çıkardı; 5 kat enerji sınırı bunu 3,5 kata indirdi. Stres senaryosunda
+ise enerji 1,6--1,9 katına çıktı ve okumaların \%10--24'ü geç kaldı. Aradaki farkın nedeni senaryo farkıdır:
+stres senaryosunda saldırı kaybı daha düşüktür ve okuma aralığı kısa olduğu için küçük batch'lerde kuyruk
+kararsızdır, bu yüzden sensör pahalı küçük batch'lere inemez. Gerçek ağ deneyi netem'li ağ ad alanlarında da
+yapıldı; sonuçlar aynı yönde çıktı. Kimlikli ACK, tazelik kontrolü ve iki tamponlu
 birleştirici, denenen üç protokol saldırısını etkisiz bıraktı.
 
 Bütün cihaz değerleri literatür ve veri sayfalarından alındı; gerçek kart üzerinde ölçüm yapılmadı.
@@ -34,3 +42,50 @@ Bütün cihaz değerleri literatür ve veri sayfalarından alındı; gerçek kar
 Post-kuantum kriptografi, dijital imza, IoT, IEEE 802.15.4, 6LoWPAN, parçalama, analitik model, kuyruk
 teorisi, enerji, downgrade saldırısı.
 \end{IEEEkeywords}
+
+% İngilizce özet: Türkçe özetin taslak çevirisi (yazar düzenleyecek). LaTeX'te ikinci bir özet olarak
+% basılır; Word sürümünde scripts/report_docx.py bunu Türkçe özetin altına "Abstract" başlığıyla taşır.
+\begin{englishabstract}
+Long-lived IoT sensors will have to migrate to post-quantum (PQC) signatures. These signatures, however,
+are expensive on small-frame, lossy links such as IEEE 802.15.4. In this work a sensor signs $B$ readings
+with a single PQC signature and sends them as 6LoWPAN-style fragments. If a single fragment is lost, the
+whole message is retransmitted.
+
+For this setting we build an analytical model of delivery probability, number of attempts, sender queue
+and energy per reading. The model was validated on a Linux network emulation (network namespaces and netem)
+with 2256 runs and 226,500 messages in 7 campaigns. It explains the success rate with $R^2 = 0.992$; in
+long queue runs that reach steady state, the Lindley recursion gives $R^2 = 0.947$.
+
+The model is the basis of a selector that chooses the (algorithm, $B$) pair with the lowest energy per
+reading under security floor, RAM, stability, success and deadline constraints. Under a category~1 floor the
+best algorithm depends on the loss rate: ML-DSA-44 at low loss and Falcon at high loss. In the industrial
+scenario with a 50~ms delay, for example, the crossover is at 2.125\% loss. At 15\% loss and above no
+scenario has a feasible option.
+
+A small decision tree trained on the selector's choices did not match its teacher; this is reported as a
+negative result. The analytical selector itself, in contrast, runs on a Cortex-M4 with 2,021 bytes of
+flash and 3,000 bytes of static RAM. Based on QEMU instruction counts, its cost relative to one ML-DSA-44
+signature has three parts: the analytical part costs 0.2--0.4\%; the Monte Carlo deadline check (10,000
+samples) costs 37--75\% for a typical selection. Since the selection is recomputed only when the loss or
+delay estimate changes, the average cost per message without attack is 6--11\%.
+
+Finally, we study an attacker who injects loss to push the adaptive selector down to category~1, using two
+simulations. The network-free preliminary simulation uses the industrial scenario (base loss 1\%, 6\% under
+attack); the comparison on real sockets uses the stress scenario (base loss 0.5\%, 3\% under attack) to
+speed up time. In the real-network experiment in the stress scenario, the attacker kept the sensor on
+Falcon for about 85--90\% of the attack under floor~1. Floor~2 prevented the downgrade in both scenarios,
+but its cost depends on the scenario. In the industrial scenario under continuous attack, with no feasible
+option left, the unbounded fallback rule raised the energy per reading 12-fold; a 5$\times$ energy cap
+reduced this to 3.5-fold. In the stress scenario the energy rose 1.6--1.9-fold and 10--24\% of readings
+were late. The difference comes from the scenarios: in the stress scenario the attack loss is lower and,
+because the reading interval is short, small batches have an unstable queue, so the sensor cannot fall back
+to expensive small batches. The real-network experiment was repeated in network namespaces with netem, with
+results in the same direction. Authenticated ACKs, a freshness check and a two-buffer reassembler
+neutralized the three protocol attacks we tried.
+
+All device parameters were taken from the literature and datasheets; no measurement was made on a real
+board.
+
+\textbf{Keywords:} post-quantum cryptography, digital signature, IoT, IEEE 802.15.4, 6LoWPAN, fragmentation,
+analytical model, queueing theory, energy, downgrade attack.
+\end{englishabstract}

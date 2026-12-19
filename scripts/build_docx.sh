@@ -10,6 +10,7 @@
 #   3. scripts/report_docx.py: numaraları düz metne çevirir, tek bir .tex yazar.
 #   4. pandoc (.venv içindeki pypandoc_binary): denklemler Word'ün düzenlenebilir formülleri (OMML) olur,
 #      atıflar references.bib + IEEE stili (report/ieee.csl) ile --citeproc'tan, kaynakça sonda.
+#      Şekil ve tablo listeleri Word alanı olarak docx_filter.lua'dan gelir (kısa alt yazılardan).
 #   5. LibreOffice varsa (scripts/lo_export.py): içindekileri güncelleyip .odt'ye çevirir (formüller
 #      LibreOffice Math nesnesi olur) ve kontrol için PDF yapar.
 #   6. scripts/check_docx.py: şekil, formül, kaynakça ve kırık atıf kontrolü.

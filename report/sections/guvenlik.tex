@@ -5,9 +5,17 @@
 \label{sec:guvenlik}
 
 Bu bölüm RQ5'i yanıtlıyor: kayıp enjekte eden bir saldırgan uyarlamalı sensörü daha zayıf bir algoritmaya ya
-da daha pahalı bir seçime itebilir mi, ve bunu ne engeller? Önce ağsız bir ön benzetimle savunmalar tek tek
-incelendi. Ardından aynı mekanizmalar gerçek soketler üzerinde, sensör, saldırgan ve ağ geçidi programlarıyla
-denendi.
+da daha pahalı bir seçime itebilir mi, ve bunu ne engeller? İki ayrı benzetim kullanıldı:
+\begin{itemize}
+  \item \textbf{Ön benzetim} (Bölüm~\ref{sec:guv-on}--\ref{sec:guv-sinir}): ağsız, \emph{endüstriyel senaryoda} ($T_s = 1$~s,
+        $\Delta = 10$~s; temel kayıp \%1, saldırıda \%6). Savunmalar burada tek tek incelendi.
+  \item \textbf{Gerçek ağ karşılaştırması} (Bölüm~\ref{sec:guv-gercek}--\ref{sec:guv-karsi}): aynı mekanizmalar gerçek soketler üzerinde,
+        sensör, saldırgan ve ağ geçidi programlarıyla, zamanı hızlandırmak için \emph{stres senaryosunda}
+        ($T_s = 0{,}1$~s, $\Delta = 2$~s; temel kayıp \%0,5, saldırıda \%3) denendi. Karşılaştırılan ağsız
+        benzetim de bu senaryodadır.
+\end{itemize}
+İki benzetimin sayıları doğrudan karşılaştırılamaz. Özellikle taban~2'nin enerji bedeli endüstriyel senaryoda
+çok daha büyüktür (Bölüm~\ref{sec:guv-gercek}'nin sonundaki açıklama).
 
 \subsection{Downgrade nasıl oluşur?}
 
@@ -19,12 +27,24 @@ Saldırganın herhangi bir paketi değiştirmesine ya da bir müzakereyi bozmas�
 girdisi olan kayıp tahmini, saldırının tek hedefidir. Hedefli düşürme bu açıdan en ucuz yöntemdir: tek parça
 eksilince mesajın tamamı yeniden gönderildiği için deneme başına bir parça düşürmek yeter.
 
+% TASLAK: bu paragraf yazar tarafından düzenlenecek.
+\textbf{İniş neyi tehlikeye atar?} Ağ geçidi kategori~1 imzaları kabul ediyorsa iniş, anlık güvenliği
+değiştirmez. Sahte bir mesajı kabul ettirmek için saldırganın yine Falcon-512'yi kırması gerekir ve ağ
+geçidinin kabul ettiği en zayıf algoritma zaten kategori~1'dir. Ancak kayıtlar sonradan, örneğin yıllar sonra
+bir denetçi tarafından doğrulanacaksa (Bölüm~\ref{sec:motivasyon}'deki üçüncü gerekçe), durum değişir. Saldırı
+süresince kategori~1 ile imzalanan kayıtların uzun vadeli bütünlüğü, kategori~2 ile imzalananlarınkinden
+düşüktür: ileride kategori~1'i kıran biri, yalnızca bu kayıtları sahtesiyle değiştirebilir. Üstelik hangi
+kayıtların zayıf imzalanacağını saldırgan kendisi belirler. Kaybı istediği zaman aralığında artırarak, örneğin
+ileride tartışma konusu olabilecek bir olayın kayıtlarını kategori~1'e düşürebilir.
+
 \subsection{Ön benzetim düzeni}
+\label{sec:guv-on}
 
 Ön benzetim ağsızdır, yani bir ölçüm değildir. Paketler rastgele sayı üreteciyle kaybedilir; süreler
-modelden alınır. Benzetimin ayarları şunlardır:
+modelden alınır. Bölüm~\ref{sec:guv-gercek}--\ref{sec:guv-karsi}'deki gerçek ağ karşılaştırmasından farklı olarak \emph{endüstriyel
+senaryoda} yapıldı. Benzetimin ayarları şunlardır:
 \begin{itemize}
-  \item endüstriyel senaryo, $D = 50$~ms, $f = 98$, 64~KB;
+  \item endüstriyel senaryo ($T_s = 1$~s, $\Delta = 10$~s), $D = 50$~ms, $f = 98$, 64~KB;
   \item 3000~s süre; saldırı 1000--2000~s arasında;
   \item her (saldırı, politika) çifti için 20 koşu.
 \end{itemize}
@@ -34,7 +54,7 @@ Saldırılar şunlardır:
   \item darbeli: \%6 kayıp, 60~s açık, 60~s kapalı;
   \item hedefli: her denemede 0,5 olasılıkla tek parça düşürülür.
 \end{itemize}
-Saldırısız kayıp \%1'dir.
+Saldırısız (temel) kayıp \%1'dir.
 
 \subsection{Güvenlik tabanı}
 
@@ -43,8 +63,10 @@ sonuç şöyle:
 \begin{itemize}
   \item \textbf{Taban~1:} saldırı penceresinde okumaların \%85--95'i kategori~1 ile imzalanıyor.
         Histerezisli politikada sürekli saldırıda bu oran \%94,8, darbelide \%93,4, hedeflide \%86,1'dir.
-  \item \textbf{Taban~2:} kategori~1 ile imzalanan okuma yoktur. Bedel enerjidir: sürekli saldırıda sınırsız
-        politika okuma başına enerjiyi 12,13 katına çıkarıyor ve okumaların \%11,3'ü kayboluyor.
+  \item \textbf{Taban~2:} kategori~1 ile imzalanan okuma yoktur. Bedel enerjidir: endüstriyel senaryoda sürekli
+        saldırıda sınırsız politika okuma başına enerjiyi 12,13 katına çıkarıyor ve okumaların \%11,3'ü
+        kayboluyor. (Stres senaryosundaki gerçek ağ deneyinde bu artış 1,6--1,9 kattır; nedeni
+        Bölüm~\ref{sec:guv-gercek}'dedir.)
 \end{itemize}
 
 \textbf{Taban iki uçta da uygulanmalıdır.} Sensördeki taban, sensörün ne imzaladığını sınırlar. Sistemin
@@ -83,7 +105,10 @@ demoda bulundu: $T_s = 0{,}1$~s'de kararsız bir $B = 5$ seçimi okumaların \%8
 
 \begin{table}[t]
 \centering
-\caption{Enerji sınırının etkisi (ağsız benzetim, endüstriyel, taban~2, histerezisli, saldırı penceresi).}
+\caption[Enerji sınırının etkisi (endüstriyel senaryo, ön benzetim)]{Enerji sınırının etkisi (ağsız ön benzetim, \emph{endüstriyel senaryo}: $T_s = 1$~s, temel kayıp \%1,
+saldırıda \%6; taban~2, histerezisli, saldırı penceresi). Enerji artışı, stres senaryosundaki gerçek ağ
+deneyinden (Tablo~\ref{tab:downgrade}, 1,6--1,9 kat) çok büyüktür: \%6 kayıpta uygun seçenek kalmaz ve
+sınırsız yedek kural daha az parçalı, küçük batch'li bir seçime (ML-DSA-44, $B = 2$) iner.}
 \label{tab:sinir}
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}llrrr@{}}
@@ -111,7 +136,7 @@ hedefli & 2$\times$ & 2,58$\times$ & \%0,9 & \%15,2 \\
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig7_energy_cap}
-\caption{Enerji sınırının ödünleşimi (ağsız benzetim, endüstriyel senaryo, 20 koşu). Yatay eksen saldırı altında
+\caption[Enerji sınırının ödünleşimi (endüstriyel senaryo, ön benzetim)]{Enerji sınırının ödünleşimi (ağsız benzetim, endüstriyel senaryo, 20 koşu). Yatay eksen saldırı altında
 okuma başına enerji (saldırısız $= 1$), dikey eksen kaybolan okuma oranı. Taban~1'de sınır neredeyse etkisizdir,
 çünkü saldırı altında da uygun bir seçenek (Falcon) kalır. Taban~2'de sınır sıkılaştıkça enerji düşer, kayıp
 artar.}
@@ -149,10 +174,12 @@ maliyeti hesaplandı, ölçülmedi:
 Kayıp modeli değişmiyor, çünkü $q$ parça sayısına bağlıdır, ACK'in uzunluğuna bağlı değildir.
 
 \subsection{Gerçek ağda downgrade deneyi}
+\label{sec:guv-gercek}
 
 \textbf{Düzen.} Sensör, saldırgan aktarıcı ve ağ geçidi gerçek UDP soketleriyle, ekransız ve seed'li olarak
-çalıştı (Bölüm~\ref{sec:duzenek}). Zaman hızlandırmak için stres senaryosu kullanıldı: $T_s = 0{,}1$~s,
-$\Delta = 2$~s, $D = 50$~ms, temel kayıp \%0,5, saldırıda \%3.
+çalıştı (Bölüm~\ref{sec:duzenek}). Zaman hızlandırmak için \emph{stres senaryosu} kullanıldı: $T_s = 0{,}1$~s,
+$\Delta = 2$~s, $D = 50$~ms, temel kayıp \%0,5, saldırıda \%3. Bölüm~\ref{sec:guv-on}--\ref{sec:guv-sinir}'teki ön benzetim ise endüstriyel
+senaryodaydı (\%1 / \%6).
 
 Deney matrisi şöyledir:
 \begin{itemize}
@@ -167,13 +194,16 @@ Bu 24 koşula dört protokol saldırısı koşusu eklendi; toplam 28 koşu. Her 
 Koşular loopback modunda, 4 paralel işçiyle 36 dakikada tamamlandı. Paralel çalışma zamanlamayı bozmadı:
 aktarıcının gönderim gecikmesi en çok 3,5~ms çıktı (bağlantı gecikmesi 50~ms).
 
-Her koşul \emph{tek koşu} olarak ölçüldü. Karşılaştırılan benzetim değeri, aynı ayarlarla 20 seed'in
-ortalamasıdır.
+Her koşul \emph{tek koşu} olarak ölçüldü. Karşılaştırılan benzetim değeri, aynı ayarlarla (stres senaryosu)
+20 seed'in ortalamasıdır.
 
 \begin{table}[t]
 \centering
-\caption{Gerçek ağ (loopback) ve ağsız benzetim, saldırı penceresinde. Histerezis ve sınırın dört bileşimi
-üzerinden ortalama. Biçim: ölçüm / benzetim.}
+\caption[Downgrade deneyi: gerçek ağ ve benzetim (stres senaryosu)]{Gerçek ağ (loopback) ve ağsız benzetim, \emph{stres senaryosu} ($T_s = 0{,}1$~s, temel kayıp \%0,5,
+saldırıda \%3), saldırı penceresinde. Histerezis ve sınırın dört bileşimi üzerinden ortalama. Biçim: ölçüm /
+benzetim. Taban~2'deki enerji artışı, endüstriyel senaryodaki ön benzetimden (Tablo~\ref{tab:sinir}, sınırsız
+12 kat) küçüktür: saldırı kaybı daha düşüktür ve kısa okuma aralığında küçük batch'ler kararsız olduğu için
+sensör $B = 10$'da kalır.}
 \label{tab:downgrade}
 \setlength{\tabcolsep}{2.5pt}
 \begin{tabular}{@{}llrrrr@{}}
@@ -195,8 +225,8 @@ hedefli & 2 & -- & 1,86 / 1,79 & 1,0 / 0,6 & 19,3 / 17,3 \\
 \begin{itemize}
   \item \textbf{Taban~1'de saldırgan, saldırı süresinin \%85--90'ında sensörü kategori~1'e (Falcon) indiriyor.}
         Bu sonuç ağsız benzetimle ve netns moduyla aynı (darbeli saldırı için aşağıdaki tekrarlı ölçüme bakın).
-  \item \textbf{Taban~2 inişi engelliyor.} Bedeli, enerjinin 1,6--1,9 katına çıkması ve okumaların \%10--24'ünün
-        geç kalması.
+  \item \textbf{Taban~2 inişi engelliyor.} Bedeli, bu senaryoda enerjinin 1,6--1,9 katına çıkması ve okumaların
+        \%10--24'ünün geç kalması.
   \item \textbf{Stres senaryosunda 5$\times$ enerji sınırı hiç devreye girmedi:} enerji artışı en çok 3,05$\times$
         oldu. Sınırın etkisini endüstriyel senaryodaki benzetim gösteriyor (Tablo~\ref{tab:sinir}).
   \item \textbf{Histerezis, tabanın altında geçen süreyi azaltmıyor.} Fark birkaç puan ve iki yönde de çıkıyor.
@@ -204,12 +234,27 @@ hedefli & 2 & -- & 1,86 / 1,79 & 1,0 / 0,6 & 19,3 / 17,3 \\
         etkisini yalnızca biraz geciktiriyor.
 \end{itemize}
 
+\textbf{Taban~2'nin enerji bedeli neden iki benzetimde farklı?} Endüstriyel senaryodaki ön benzetimde sürekli
+saldırıda enerji 12,13 katına çıkıyordu (Tablo~\ref{tab:sinir}); stres senaryosunda 1,6--1,9 katına çıkıyor.
+İki senaryoda da saldırı altında taban~2'de uygun seçenek kalmıyor ve yedek kural devreye giriyor. Farkı,
+yedek kuralın seçebildiği adaylar yaratıyor. Analitik modele göre:
+\begin{itemize}
+  \item \textbf{Endüstriyel senaryo, \%6 kayıp:} $T_s = 1$~s olduğu için küçük batch'ler de kararlıdır. Başarısı
+        en yüksek aday, parça sayısı az olan ML-DSA-44 $B = 2$'dir. Okuma başına enerjisi yaklaşık 16,1~mJ,
+        saldırısız optimum ($B = 10$) 1,23~mJ.
+  \item \textbf{Stres senaryosu, \%3 kayıp:} $T_s = 0{,}1$~s'de küçük batch'lerin kuyruğu kararsızdır; yedek kural
+        önce kararlı adayları tercih ettiği için sensör ML-DSA-44 $B = 10$'da kalır. Okuma başına enerji
+        yaklaşık 1,96~mJ, saldırısız optimum 1,10~mJ. Bedel enerjiden çok geç kalan okumalardır.
+\end{itemize}
+Yani 12 kat ile 1,6--1,9 kat arasındaki fark, savunmanın değil senaryonun (saldırı kaybı ve okuma aralığı)
+farkıdır. Aynı nedenle 5$\times$ sınır stres senaryosunda hiç devreye girmedi.
+
 \textbf{Protokol saldırıları.} Bu koşular taban~1, 5$\times$ sınır ve açık histerezisle yapıldı
 (Tablo~\ref{tab:protokol}).
 
 \begin{table}[t]
 \centering
-\caption{Protokol saldırıları, gerçek ağ (loopback; taban~1, 5$\times$ sınır, histerezis açık).}
+\caption[Protokol saldırıları (gerçek ağ)]{Protokol saldırıları, gerçek ağ (loopback; taban~1, 5$\times$ sınır, histerezis açık).}
 \label{tab:protokol}
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}p{0.27\columnwidth}p{0.20\columnwidth}p{0.43\columnwidth}@{}}
@@ -228,6 +273,7 @@ Tek tamponlu birleştiricide imza doğrulaması sahte parçaya karşı koruma sa
 mesajın birleştirilmesini bozuyor; imza ancak bundan sonra kontrol ediliyor. İkinci tampon bunu engelliyor.
 
 \subsection{Loopback, netns ve ağsız benzetimin karşılaştırılması}
+\label{sec:guv-karsi}
 
 \textbf{Loopback ve benzetim.} 24 koşulda ölçümün benzetimden ortalama mutlak farkı şöyledir:
 \begin{itemize}
@@ -265,7 +311,7 @@ iki modda kaybolan paketler aynı değildir. Tablo~\ref{tab:netns} üç sonucu y
 
 \begin{table}[t]
 \centering
-\caption{Downgrade deneyi: netns / loopback / ağsız benzetim. Histerezis ve sınırın dört bileşimi üzerinden ortalama.
+\caption[Downgrade deneyi: netns, loopback ve benzetim (stres senaryosu)]{Downgrade deneyi, stres senaryosu (\%0,5 / \%3): netns / loopback / ağsız benzetim. Histerezis ve sınırın dört bileşimi üzerinden ortalama.
 Ölçümlerde her koşul tek koşu, benzetimde 20 seed.}
 \label{tab:netns}
 \setlength{\tabcolsep}{3pt}
@@ -323,7 +369,7 @@ kayıp dizisine bağlı olduğunu gösteriyor. Tablo~\ref{tab:tekrar} histerezis
 
 \begin{table}[t]
 \centering
-\caption{Darbeli saldırı, taban~1: 5 seed'in ortalaması $\pm$ standart sapma (benzetimde 20 seed).
+\caption[Darbeli saldırının tekrarlı ölçümü (taban~1)]{Darbeli saldırı, taban~1: 5 seed'in ortalaması $\pm$ standart sapma (benzetimde 20 seed).
 Sınırlı ve sınırsız koşullar aynı sonucu verdiği için birlikte gösterilmiştir.}
 \label{tab:tekrar}
 \setlength{\tabcolsep}{3pt}

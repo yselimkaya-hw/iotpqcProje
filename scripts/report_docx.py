@@ -74,7 +74,15 @@ def number(body: str) -> tuple[dict[str, str], list[tuple[int, str, str]]]:
 
 
 def caption_prefix(block: str, word: str, num: str) -> str:
-    return block.replace(r"\caption{", rf"\caption{{\textbf{{{word} {num}.}} ", 1)
+    """Alt yazının başına "Şekil n." koyar. Kısa alt yazı (\\caption[kısa]{uzun}) şekil/tablo listesine
+    girecek metindir: \\href{docxlist:F}{...} işaretine çevrilir, docx_filter.lua bunu Word'ün görünmeyen
+    TC alanına çevirir (F: şekil listesi, T: tablo listesi)."""
+    m = re.search(r"\\caption\[([^\]]*)\]\{", block)
+    if not m:
+        raise SystemExit(f"{word} {num}: kısa alt yazı yok (\\caption[kısa]{{uzun}} biçiminde yazılmalı)")
+    kind = "F" if word == "Şekil" else "T"
+    entry = rf"\href{{docxlist:{kind}}}{{{word} {num}. {m.group(1)}}}"
+    return block[:m.start()] + rf"\caption{{{entry}\textbf{{{word} {num}.}} " + block[m.end():]
 
 
 def convert_floats(body: str, marks) -> str:
@@ -141,6 +149,15 @@ def simplify_ieee(preamble: str, body: str) -> str:
     body = body.replace(keywords.group(0), "")
     body = body.replace("\\end{abstract}",
                         f"\n\\textbf{{Anahtar kelimeler:}} {keywords.group(1).strip()}\n\\end{{abstract}}", 1)
+    # İngilizce özet, Türkçe özetin altına "Abstract" başlığıyla taşınır (pandoc tek bir özet tanır).
+    # Başlık paragrafını docx_filter.lua özet başlığı biçimine çevirir.
+    english = re.search(r"\\begin\{englishabstract\}(.*?)\\end\{englishabstract\}", body, re.S)
+    body = body.replace(english.group(0), "")
+    body = body.replace("\\end{abstract}",
+                        f"\n\\textbf{{Abstract}}\n\n{english.group(1).strip()}\n\\end{{abstract}}", 1)
+    # Şekil ve tablo listeleri: docx_filter.lua bu işaretleri başlık + Word TOC alanına çevirir
+    body = body.replace("\\listoffigures", "\n\\href{docxlist:LOF}{Şekiller Listesi}\n")
+    body = body.replace("\\listoftables", "\n\\href{docxlist:LOT}{Tablolar Listesi}\n")
     body = re.sub(r"\\appendices\b", "", body)
     # Kaynakçayı pandoc --citeproc üretir (yeri: metadata'daki reference-section-title)
     body = re.sub(r"\\bibliographystyle\{[^}]*\}|\\bibliography\{[^}]*\}", "", body)

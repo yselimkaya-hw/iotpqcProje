@@ -30,6 +30,9 @@
 \newcommand{\Es}{\mathbb{E}}
 \newcommand{\Ss}{S}
 
+% İngilizce özet: IEEEtran'ın abstract ortamı, başlığı "Abstract" olarak
+\newenvironment{englishabstract}{\renewcommand{\abstractname}{Abstract}\begin{abstract}}{\end{abstract}}
+
 \begin{document}
 
 \title{Kayıplı IoT Bağlantılarında Post-Kuantum İmzalı Batch Veri İletimi:\\
@@ -43,6 +46,9 @@ Analitik Model, Uyarlamalı Seçim ve Downgrade Saldırılarına Karşı Koruma}
 \maketitle
 
 \input{sections/ozet}
+\listoffigures
+\listoftables
+\input{sections/kisaltmalar}
 \input{sections/giris}
 \input{sections/ilgili}
 \input{sections/sistem}

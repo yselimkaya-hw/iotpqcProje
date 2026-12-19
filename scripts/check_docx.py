@@ -35,6 +35,7 @@ def latex_source() -> str:
 def plain(xml: str) -> str:
     """docx/odt XML'inden yalnızca metin (paragraflar satır satır)."""
     xml = re.sub(r">\s+<", "><", xml)                    # XML girintileri metin değildir
+    xml = re.sub(r"<w:instrText[^>]*>.*?</w:instrText>", "", xml)   # alan kodları (TC, TOC) görünmez
     xml = re.sub(r"</w:p>|</text:p>|</text:h>", "\n", xml)
     return re.sub(r"<[^>]+>", "", xml)
 
@@ -95,6 +96,10 @@ def main() -> None:
     check("sarı vurgulu işaretler", starts >= n_marks + n_bib_marks,
           f"{starts} işaret başlangıcı ({marks} vurgulu parça); LaTeX {n_marks} + kaynakça {n_bib_marks}")
     check("içindekiler alanı", 'TOC \\o' in doc or "w:instrText" in doc and "TOC" in doc, "var")
+    for kind, word, n in (("F", "şekil", n_fig), ("T", "tablo", n_tab)):
+        entries = len(re.findall(rf'TC "[^<"]*" \\f {kind} ', doc))
+        has_list = f"TOC \\h \\z \\f {kind} " in doc
+        check(f"{word} listesi", has_list and entries == n, f"alan {'var' if has_list else 'yok'}, {entries} girdi")
 
     odt = REPORT / "rapor.odt"
     if odt.exists():

@@ -23,18 +23,29 @@ koşunun kendisinin oynak olmasından kaynaklanıyor.
 bir sabit seçime göre enerji kazandırmıyor, ama o seçimin kısıtları bozduğu 128 durumdan 82'sinde sistemi
 çalışır tutuyor. Karar ağacı, öğretmeninin yerini tutmadı; bu olumsuz bir bulgu. Analitik seçici ise
 Cortex-M4'te 2.021 byte flash ve 3.000 byte statik RAM ile çalışabiliyor ve Python sürümüyle aynı seçimleri
-yapıyor. 10.000 Monte Carlo örneğiyle tipik bir seçimin maliyeti, bir ML-DSA-44 imzalamasının \%37--75'i.
+yapıyor. Seçimin maliyeti, bir ML-DSA-44 imzalamasına oranla üç parçadır:
+\begin{itemize}
+  \item analitik kısım (30 aday ve sıralama): \%0,2--0,4;
+  \item deadline kontrolündeki Monte Carlo benzetimi (10.000 örnek), tipik bir seçimde: \%37--75;
+  \item seçim yalnızca kayıp ya da gecikme tahmini değiştiğinde yapıldığı için mesaj başına ortalama
+        (saldırısız durumda): \%6--11.
+\end{itemize}
 
 \textbf{RQ4.} RAM kısıtı imzalamadan geliyor; doğrulama 16~KB'de hiçbir seçimi engellemiyor. 16~KB'de Falcon
 sığmadığı için taban~1'de 57 durum daha çözümsüz kalıyor. Kalan durumlarda düşük bellekli ML-DSA kullanılmak
 zorunda kalındığı için enerji ortalama \%34,7 artıyor.
 
-\textbf{RQ5.} Kayıp enjekte eden bir saldırgan, taban~1'de uyarlamalı sensörü saldırı süresinin
-\%85--90'ında kategori~1'e indirebiliyor. Bu sonuç gerçek soketler üzerinde (loopback) ve ağsız benzetimde aynı
-çıktı. netem'li ağ ad alanlarında (netns) da aynı çıktı. Darbeli saldırıda tek koşuda görülen düşük etki, 5 seed'le
+\textbf{RQ5.} İki benzetim kullanıldı: ağsız ön benzetim endüstriyel senaryoda (temel kayıp \%1, saldırıda
+\%6), gerçek ağ karşılaştırması stres senaryosunda (\%0,5 / \%3). Kayıp enjekte eden bir saldırgan, stres
+senaryosunda taban~1'de uyarlamalı sensörü saldırı süresinin \%85--90'ında kategori~1'e indirebiliyor. Bu sonuç
+gerçek soketler üzerinde (loopback) ve aynı senaryodaki ağsız benzetimde aynı çıktı. netem'li ağ ad alanlarında (netns) da aynı çıktı. Darbeli saldırıda tek koşuda görülen düşük etki, 5 seed'le
 yapılan tekrarlı ölçümde kayboldu.
-Savunmanın asıl unsuru, sensörde ve ağ geçidinde uygulanan güvenlik tabanıdır. Histerezis salınımı azaltıyor,
-ama inişi engellemiyor. Enerji sınırı, taban~2'de enerji saldırısını sınırlı bir okuma kaybına çeviriyor.
+Savunmanın asıl unsuru, sensörde ve ağ geçidinde uygulanan güvenlik tabanıdır. Taban~2 inişi engelliyor;
+bedeli senaryoya bağlı. Endüstriyel senaryoda sürekli saldırıda sınırsız yedek kural enerjiyi 12 katına
+çıkarıyor. Stres senaryosunda artış 1,6--1,9 kattır, çünkü saldırı kaybı daha düşüktür ve kısa okuma aralığında
+küçük batch'ler kararsız olduğu için sensör pahalı seçimlere inemiyor. Histerezis salınımı azaltıyor, ama
+inişi engellemiyor. Enerji sınırı, endüstriyel senaryoda taban~2'deki enerji saldırısını sınırlı bir okuma
+kaybına çeviriyor; stres senaryosunda hiç devreye girmedi.
 Kimlikli ACK, tazelik kontrolü ve iki tamponlu birleştirici, denenen protokol saldırılarını etkisiz bıraktı.
 Bu önlemlerin hesaplanan maliyeti okuma başına ortalama \%0,19.
 
