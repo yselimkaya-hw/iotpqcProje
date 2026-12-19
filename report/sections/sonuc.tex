@@ -30,7 +30,9 @@ sığmadığı için taban~1'de 57 durum daha çözümsüz kalıyor. Kalan durum
 zorunda kalındığı için enerji ortalama \%34,7 artıyor.
 
 \textbf{RQ5.} Kayıp enjekte eden bir saldırgan, taban~1'de uyarlamalı sensörü saldırı süresinin
-\%85--90'ında kategori~1'e indirebiliyor. Bu sonuç gerçek soketler üzerinde ve ağsız benzetimde aynı çıktı.
+\%85--90'ında kategori~1'e indirebiliyor. Bu sonuç gerçek soketler üzerinde (loopback) ve ağsız benzetimde aynı
+çıktı. netem'li ağ ad alanlarında (netns) sürekli ve hedefli saldırıda da aynı çıktı; darbeli saldırının etkisi
+orada daha düşüktü (ortalama \%61) ve bunun nedeni belirlenmedi.
 Savunmanın asıl unsuru, sensörde ve ağ geçidinde uygulanan güvenlik tabanıdır. Histerezis salınımı azaltıyor,
 ama inişi engellemiyor. Enerji sınırı, taban~2'de enerji saldırısını sınırlı bir okuma kaybına çeviriyor.
 Kimlikli ACK, tazelik kontrolü ve iki tamponlu birleştirici, denenen protokol saldırılarını etkisiz bıraktı.

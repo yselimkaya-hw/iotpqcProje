@@ -82,10 +82,12 @@ alındı.
 \subsection{Downgrade deneyi}
 
 \begin{itemize}
-  \item Gerçek ağ deneyinde her koşul yalnızca bir kez koşuldu. Benzetimle karşılaştırma bu yüzden sınırlıdır.
-        Benzetimden sapan 7 karşılaştırmanın anlamlı olup olmadığı, tekrarlı koşular olmadan söylenemez.
+  \item Gerçek ağ deneyinde her koşul her modda yalnızca bir kez koşuldu. Benzetimle karşılaştırma bu yüzden
+        sınırlıdır. Benzetimden sapan karşılaştırmaların (loopback'te 7, netns'te 16) anlamlı olup olmadığı,
+        tekrarlı koşular olmadan söylenemez. netns'te darbeli saldırının taban~1'deki düşük etkisi bunların en
+        büyüğüdür ve nedeni belirlenmedi.
   \item Loopback modunda kayıp, gecikme ve hız sınırını aktarıcı program uyguluyor; netem kullanılmıyor.
-        netns modundaki matris henüz koşulmadı \dogrula.
+        netns modunda bunları netem uyguluyor, ancak bu da tek bir bilgisayar içinde bir emülasyondur.
   \item Gerçek ağ deneyi, zamanı hızlandırmak için stres senaryosunda yapıldı. Bu senaryoda 5$\times$ enerji sınırı
         hiç devreye girmedi; sınırın etkisi yalnızca ağsız benzetimde (endüstriyel senaryo) gösterildi.
   \item Ağsız benzetim ölçüm değildir. Paketler rastgele sayı üreteciyle kaybedildi, süreler modelden alındı.

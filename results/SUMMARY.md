@@ -296,7 +296,7 @@ Stres, taban 1, ≥ 64 KB'de çözümsüz koşullar: p ≥ %10'un hepsi (24); p 
 | 2. Analitik modelin doğruluğu | Tamam |
 | 3. Model tabanlı seçici sabit seçimlere göre ne kazandırıyor, sensörde çalıştırılabilir mi? | Tamam (bölüm 7). Karar ağacı olumsuz bulgu; model sensörde çalışıyor, süresi QEMU komut sayısından tahmin (gerçek kart yok) |
 | 4. RAM'in etkisi | Tamam: imzalama bölüm 1'de, doğrulama ve birleştirme bölüm 8'de. Stack QEMU'da ölçüldü; gerçek kart yok |
-| 5. Downgrade saldırısına karşı koruma | Tamam: ağsız ön benzetim (bölüm 9), gerçek ağ deneyi loopback modunda (bölüm 11). netns modu koşulmadı |
+| 5. Downgrade saldırısına karşı koruma | Tamam: ağsız ön benzetim (bölüm 9), gerçek ağ deneyi loopback ve netns modunda (bölüm 11). netns'te darbeli saldırının daha düşük etkisi açıklanmadı |
 
 ## 6. Şekiller ve üreten scriptler
 
@@ -540,7 +540,7 @@ Okuma başına enerji artışı, `selection.csv`'deki 747 enerji seçimi üzerin
 
 Dayanak: `results/hmac_ack_cost.csv`, `configs/demo.yaml` (`security`), `scripts/hmac_ack_cost.py`.
 
-## 11. Downgrade deneyi, gerçek ağ (loopback modu, araştırma sorusu 5)
+## 11. Downgrade deneyi, gerçek ağ (loopback ve netns modu, araştırma sorusu 5)
 
 Demo bileşenleri (sensör, saldırgan aktarıcı, ağ geçidi) gerçek UDP soketleriyle, ekransız ve seed'li çalıştı.
 Senaryo stres senaryosu: T_s = 0,1 s, deadline 2 s, D = 50 ms, temel kayıp %0,5, saldırıda %3. Her koşu 300 s:
@@ -607,4 +607,52 @@ Dayanak:
 - `configs/downgrade_experiment.yaml`
 - `scripts/downgrade_experiment.py`
 
-netns modu henüz koşulmadı (sudo gerekir; komutlar README bölüm 9'da).
+### netns modu: loopback ve ağsız benzetimle yan yana
+
+Aynı 28 koşu netns modunda yapıldı: gecikme, hız sınırı ve temel kayıp netem'den. Aktarıcı yalnızca saldırıyı
+uyguluyor; kayıp saldırısında netem'in kayıp oranını `tc qdisc change` ile değiştiriyor. Dört namespace çifti
+paralel. Seed'ler loopback'le aynı, ama kayıp dizisini netem ürettiği için kaybolan paketler aynı değil.
+Aktarıcının gönderim gecikmesi en çok 17,4 ms (loopback 3,5 ms); en büyükleri darbeli saldırıda.
+
+Değerler netns / loopback / benzetim; histerezis ve sınırın dört bileşimi üzerinden ortalama:
+
+| Saldırı | Taban | Tabanın altında % | Enerji, saldırısız = 1 | Kaybolan % | Yalnızca geç % |
+|---|---|---|---|---|---|
+| sürekli | 1 | 92,9 / 89,6 / 89,1 | 1,92 / 1,94 / 1,96 | 0,0 / 0,2 / 0,1 | 2,4 / 2,2 / 2,3 |
+| sürekli | 2 | – | 1,77 / 1,75 / 1,87 | 0,0 / 0,8 / 0,5 | 19,5 / 16,9 / 23,6 |
+| darbeli | 1 | **61,0** / 84,6 / 80,8 | **1,49** / 1,79 / 1,82 | 0,0 / 0,2 / 0,1 | 1,8 / 1,6 / 2,0 |
+| darbeli | 2 | – | 1,84 / 1,80 / 1,96 | 0,0 / 0,3 / 0,2 | 18,9 / 14,6 / 17,0 |
+| hedefli | 1 | 90,6 / 90,0 / 89,0 | **2,43** / 2,91 / 2,91 | 0,0 / 0,2 / 0,4 | 8,0 / 6,7 / 10,8 |
+| hedefli | 2 | – | 1,75 / 1,86 / 1,79 | 0,2 / 1,0 / 0,6 | 17,0 / 19,3 / 17,3 |
+
+Ölçümün benzetimden ortalama mutlak farkı (netns / loopback):
+
+| Ölçü | netns | loopback |
+|---|---|---|
+| tabanın altında | 5,9 puan | 2,4 puan |
+| enerji oranı | 0,21 kat | 0,09 kat |
+| kaybolan okuma | 0,3 puan | 0,4 puan |
+| geç okuma | 4,6 puan | 3,3 puan |
+| dönüş süresi | 3,7 s | 7,1 s |
+
+2σ'dan fazla sapma: netns'te 120 karşılaştırmanın 16'sı (11 koşulda), loopback'te 7'si (7 koşulda). netns'tekilerin
+9'u enerji oranında, 5'i tabanın altında geçen sürede, 2'si geç okumada.
+
+**Bulgular**
+- Ana sonuçlar değişmiyor. Sürekli ve hedefli saldırıda taban 1'de sensör saldırının %78-100'ünde kategori
+  1'de. Taban 2 inişi bütün koşullarda engelliyor; enerji 1,33-2,24×, geç okuma %1,1-34,2 (loopback'te
+  1,61-1,94× ve %9,7-24,3; aralık daha geniş).
+- Protokol saldırıları loopback'le aynı sonuçlandı: 328 sahte ACK'in hepsi reddedildi (v1'de 68 sessiz kayıp);
+  60 tekrarın hepsi "eski"; 141 sahte parça 2 tamponla etkisiz; 1 tamponla 117 sahte parça, saldırı boyunca
+  okumaların %100'ünü kaybettirdi.
+- **Darbeli saldırı, taban 1, netns'te daha az etkili:** tabanın altında ortalama %61,0 (koşullara göre
+  %31,7-85,8). En büyük fark 5× sınırlı iki koşulda: %45,8 ve %31,7 (benzetim 80,9 ± 6,4 ve 80,7 ± 8,3).
+  Nedeni belirlenmedi; tek koşu olduğu için tekrarlı ölçüm gerekiyor.
+- **Enerji oranı netns'te sistematik olarak düşük:** 24 koşulun 19'unda benzetimin altında (ortalama
+  −0,18×; loopback −0,04×). Oranın paydası saldırısız evre. netns/loopback oranı saldırısız evrenin enerjisinde
+  ortalama 1,038, saldırı evresininkinde 0,972. Farkın bir kısmı paydadan geliyor.
+
+Dayanak:
+- `results/downgrade_experiment_netns.csv`
+- `results/downgrade_vs_simulation_netns.csv`
+- ham koşular `results/downgrade_netns/<koşul>/ozet.json`

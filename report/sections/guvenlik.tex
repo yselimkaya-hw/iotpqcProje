@@ -194,7 +194,8 @@ hedefli & 2 & -- & 1,86 / 1,79 & 1,0 / 0,6 & 19,3 / 17,3 \\
 \textbf{Sonuçlar} (Tablo~\ref{tab:downgrade}):
 \begin{itemize}
   \item \textbf{Taban~1'de saldırgan, saldırı süresinin \%85--90'ında sensörü kategori~1'e (Falcon) indiriyor.}
-        Bu sonuç ağsız benzetimle aynı.
+        Bu sonuç ağsız benzetimle aynı. netns modunda sürekli ve hedefli saldırıda da aynı, darbeli saldırıda daha
+        düşük çıktı (aşağıda).
   \item \textbf{Taban~2 inişi engelliyor.} Bedeli, enerjinin 1,6--1,9 katına çıkması ve okumaların \%10--24'ünün
         geç kalması.
   \item \textbf{Stres senaryosunda 5$\times$ enerji sınırı hiç devreye girmedi:} enerji artışı en çok 3,05$\times$
@@ -256,6 +257,61 @@ Genel sonuç: ağsız benzetim, gerçek soketler üzerindeki davranışı iyi a�
 eğilimler gerçek ağda da görülüyor: taban~1'de iniş, taban~2'nin enerji ve geç kalma bedeli, histerezisin
 inişe etkisizliği.
 
-\textbf{netns modu.} Aynı matrisin netns modunda (gecikme, hız ve temel kayıp netem'den) koşulması sudo
-gerektiriyor ve henüz yapılmadı \dogrula. Sonuçlar geldiğinde bu alt bölüme loopback ve benzetimle yan yana
-eklenecek. [NETNS SONUÇLARI: \texttt{results/downgrade\_vs\_simulation\_netns.csv}]
+\textbf{netns modu.} Aynı 28 koşu netns modunda da yapıldı. Bu modda gecikme, hız sınırı ve temel kayıp netem'den
+gelir; aktarıcı yalnızca saldırıyı uygular. Kayıp saldırısında aktarıcı, netem'in kayıp oranını koşu sırasında
+\texttt{tc qdisc change} ile değiştirir. Koşular dört namespace çiftinde paralel yapıldı. Aktarıcının gönderim
+gecikmesi en çok 17,4~ms oldu (loopback'te 3,5~ms); en büyük değerler, kayıp oranının sık değiştiği darbeli
+saldırıda görüldü. Seed'ler loopback'tekilerle aynıdır, ancak kayıp dizisini bu modda netem ürettiği için
+iki modda kaybolan paketler aynı değildir. Tablo~\ref{tab:netns} üç sonucu yan yana veriyor.
+
+\begin{table}[t]
+\centering
+\caption{Downgrade deneyi: netns / loopback / ağsız benzetim. Histerezis ve sınırın dört bileşimi üzerinden ortalama.
+Ölçümlerde her koşul tek koşu, benzetimde 20 seed.}
+\label{tab:netns}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Saldırı & Taban & Taban altı \% & Enerji ($\times$) & Yalnızca geç \% \\
+\midrule
+sürekli & 1 & 92,9 / 89,6 / 89,1 & 1,92 / 1,94 / 1,96 & 2,4 / 2,2 / 2,3 \\
+sürekli & 2 & -- & 1,77 / 1,75 / 1,87 & 19,5 / 16,9 / 23,6 \\
+darbeli & 1 & \textbf{61,0} / 84,6 / 80,8 & \textbf{1,49} / 1,79 / 1,82 & 1,8 / 1,6 / 2,0 \\
+darbeli & 2 & -- & 1,84 / 1,80 / 1,96 & 18,9 / 14,6 / 17,0 \\
+hedefli & 1 & 90,6 / 90,0 / 89,0 & \textbf{2,43} / 2,91 / 2,91 & 8,0 / 6,7 / 10,8 \\
+hedefli & 2 & -- & 1,75 / 1,86 / 1,79 & 17,0 / 19,3 / 17,3 \\
+\bottomrule
+\end{tabular}
+\\[2pt]\footnotesize\raggedright
+Taban~2'de tabanın altında geçen süre üç sonuçta da \%0'dır. Kaybolan okuma netns'te 24 koşulun 23'ünde \%0,
+birinde \%0,84'tür.
+\end{table}
+
+netns sonuçları ana bulguları değiştirmiyor:
+\begin{itemize}
+  \item Sürekli ve hedefli saldırıda, taban~1'de sensör saldırı süresinin \%78--100'ünde kategori~1'deydi
+        (ortalama \%92,9 ve \%90,6).
+  \item Taban~2 inişi bütün koşullarda engelledi. Enerji 1,33--2,24 katına çıktı, okumaların \%1,1--34,2'si geç
+        kaldı. Aralık loopback'tekinden (1,61--1,94 kat; \%9,7--24,3) geniş.
+  \item Protokol saldırılarının sonucu loopback'le aynı: 328 sahte ACK'in hepsi reddedildi (v1'de 68 mesaj
+        sessizce kaybolurdu); 60 tekrarın hepsi ``eski'' olarak reddedildi; 141 sahte parça 2 tamponlu
+        birleştiricide etkisiz kaldı; tek tamponluda 117 sahte parça saldırı boyunca okumaların \%100'ünü
+        kaybettirdi.
+\end{itemize}
+
+İki fark var:
+\begin{itemize}
+  \item \textbf{Darbeli saldırı, taban~1.} netns'te tabanın altında geçen süre ortalama \%61,0 (koşulara göre
+        \%31,7--85,8). Loopback'te \%84,6, benzetimde \%80,8. Fark en çok 5$\times$ sınırlı iki koşulda:
+        \%45,8 ve \%31,7 (benzetim $80{,}9 \pm 6{,}4$ ve $80{,}7 \pm 8{,}3$). Bu farkın nedeni belirlenmedi;
+        her koşul tek koşu olduğu için tekrarlı ölçüm gerekiyor \dogrulanot{nedeni incelenmeli}.
+  \item \textbf{Enerji oranı.} netns'te 24 koşulun 19'unda benzetimden düşük çıktı (ortalama fark $-0{,}18$ kat;
+        loopback'te $-0{,}04$). Oranın paydası aynı koşunun saldırısız evresidir. Bu evrenin enerjisi netns'te
+        loopback'e göre ortalama \%3,8 yüksek, saldırı evresininki ise \%2,8 düşük çıktı. Farkın bir kısmı bu
+        nedenle paydadan geliyor.
+\end{itemize}
+
+Ölçüm, 120 karşılaştırmanın 16'sında benzetimden 2 standart sapmadan fazla ayrıldı; işaretlenen koşul sayısı
+24'te 11 (loopback'te 7). Sapmaların 9'u enerji oranında, 5'i tabanın altında geçen sürede, 2'si geç okumada.
+Ortalama mutlak fark: taban altı 5,9 puan, enerji oranı 0,21 kat, kayıp 0,3 puan, geç okuma 4,6 puan, dönüş
+3,7~s. Ağsız benzetim netns'te de eğilimleri doğru veriyor, ancak loopback'e göre daha az isabetli.
