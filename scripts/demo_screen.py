@@ -1,12 +1,11 @@
 """Canlı ekran (curses): sensör, ağ geçidi ve aktarıcının kayıtlarını izler, saldırıyı tuşla değiştirir.
 
 scripts/demo.py çağırır. Kayıtları okur, hiçbir sürece doğrudan karışmaz; yalnızca tuşa basılınca
-aktarıcının kontrol portuna "saldiri <ad>" gönderir.
+koşu klasöründeki "kontrol" dosyasına "saldiri <ad>" yazar (aktarıcı okur).
 """
 
 import curses
 import json
-import socket
 import time
 from pathlib import Path
 
@@ -196,8 +195,6 @@ def draw(win, s: State) -> None:
 
 def show(run) -> None:
     """Ekranı açar; q'ya basılınca ya da koşu bitip q'ya basılınca döner."""
-    control = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-
     def loop(win):
         curses.curs_set(0)
         curses.start_color()
@@ -213,6 +210,7 @@ def show(run) -> None:
             if key in (ord("q"), ord("Q")):
                 return
             if key in KEYS:
-                control.sendto(f"saldiri {KEYS[key]}".encode(), run.control)
+                # Aktarıcı bu dosyayı saniyede 5 kez okur (netns modunda başka namespace'tedir)
+                (run.run_dir / "kontrol").write_text(f"saldiri {KEYS[key]}\n")
 
     curses.wrapper(loop)

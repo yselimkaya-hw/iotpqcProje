@@ -301,7 +301,7 @@ doğrulanması için geçerlidir; seçici ve yeni ölçümler f = 50 ve 98 kulla
 | `results/falcon_variants.csv` | Sabit ve değişken uzunluklu Falcon: parça, başarı, enerji |
 | `results/selection.csv`, `results/no_option.csv` | Bütün seçimler; uygun seçenek olmayan koşullar ve sebepleri |
 
-## 9. Canlı demo: uyarlamalı seçici ve downgrade (loopback modu, sudo gerekmez)
+## 9. Canlı demo: uyarlamalı seçici ve downgrade (loopback modu sudo gerektirmez, netns modu gerektirir)
 
 Sensör her mesajdan önce (algoritma, B) seçer (`src/adaptive.py`); ağ geçidi tabanı, tazeliği ve imzayı
 kontrol eder; saldırgan kaybı artırır. Protokol v2'dir (`src/protocol_v2.py`: HMAC'li ACK, tazelik, çok
@@ -327,6 +327,17 @@ Protokol saldırıları (`--attack` ya da ekranda 4, 5, 6):
 ```bash
 .venv/bin/python scripts/demo.py --attack sahte_parca --buffers 1   # v1 birleştiricisi: okumalar kaybolur
 .venv/bin/python scripts/demo.py --attack sahte_parca                # v2: etkisiz
+```
+
+**netns modu (sudo gerekir).** Sensör `sensor` namespace'inde, ağ geçidi ve saldırgan aktarıcı `gateway`
+namespace'inde çalışır; gecikme, hız ve kayıp veth üzerindeki netem'dendir. Aktarıcı yalnızca saldırgandır:
+kayıp saldırılarında netem'in kayıp oranını `tc qdisc change` ile değiştirir (kuyruk silinmez), hedefli ve
+protokol saldırılarını kendisi yapar. Koşu bitince netem temizlenir, dosyalar kullanıcıya geri verilir.
+
+```bash
+sudo scripts/net_up.sh
+sudo .venv/bin/python scripts/demo.py --mode netns              # diğer seçenekler loopback ile aynı
+sudo scripts/net_down.sh
 ```
 
 Zaman hızlandırılmıştır (stres senaryosu, T_s = 0,1 s, deadline 2 s). Bir koşu 300 s: 60 s saldırısız, 120 s

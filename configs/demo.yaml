@@ -36,4 +36,4 @@ demo:
     sahte_parca: {inject_fragment: true}             # her denemenin ortasına başka denemeden tek sahte parça
   timeline_s: {normal: 60, attack: 120, recovery: 120}   # saldırısız / saldırı / dönüş
   reassembly_buffers: 2
-  ports: {relay: 47001, gateway: 47002, control: 47003}  # loopback modu; her koşu kendi kaydırmasını ekler
+  ports: {relay: 47001, gateway: 47002}   # her koşu kendi kaydırmasını ekler (aynı anda birden çok koşu)

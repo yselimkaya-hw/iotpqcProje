@@ -46,7 +46,7 @@ def wait_for_ack(sock, hmac_key: bytes, msg_id: int, deadline_ns: int, counters:
 
 
 def run(cfg: dict, run_dir: Path, t0_ns: int, floor: int, cap: float | None, hysteresis: bool,
-        duration_s: float, dest: tuple, seed: int) -> None:
+        duration_s: float, dest: tuple, seed: int, bind: str = "127.0.0.1") -> None:
     model = demo.Model(cfg)
     adapter = model.adapter(floor, cap, hysteresis)
     nominal_choice = model.nominal_choice(floor)
@@ -71,7 +71,7 @@ def run(cfg: dict, run_dir: Path, t0_ns: int, floor: int, cap: float | None, hys
     msg_id, next_reading = 0, 0
 
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.bind(("127.0.0.1", 0))
+        sock.bind((bind, 0))
         while True:
             estimate = loss.loss_pct()
             seen = (0.0 if estimate is None else estimate,
@@ -143,11 +143,12 @@ def main() -> None:
     parser.add_argument("--gateway", default="127.0.0.1", help="loopback: aktarıcının adresi")
     parser.add_argument("--port", type=int, required=True, help="aktarıcının ya da ağ geçidinin portu")
     parser.add_argument("--seed", type=int)
+    parser.add_argument("--bind", default="127.0.0.1", help="netns modunda 0.0.0.0")
     args = parser.parse_args()
     cfg = demo.load_config(args.config)
     run(cfg, args.run_dir, args.t0, args.floor, None if args.cap == "yok" else float(args.cap),
         args.hysteresis == "on", args.duration, (args.gateway, args.port),
-        cfg["seed"] if args.seed is None else args.seed)
+        cfg["seed"] if args.seed is None else args.seed, args.bind)
 
 
 if __name__ == "__main__":

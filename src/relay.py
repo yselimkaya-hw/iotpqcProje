@@ -24,8 +24,11 @@ Protokol saldırıları (v2'nin her birini nasıl karşıladığı yanında):
 Sahte ACK sensöre hemen, eski mesaj ağ geçidine hemen yollanır. Sahte parça gerçek parçaların arasına
 girmelidir (öncesinde varsa ilk gerçek parça onun tamponunu siler); bu yüzden aynı kuyruğa konur.
 
-Saldırı zaman çizelgesine göre açılır; ayrıca kontrol portuna gelen "saldiri <ad>" komutuyla
-(ekrandaki tuşlar) hemen değiştirilebilir. Durum relay.jsonl'e yazılır.
+Saldırı zaman çizelgesine göre açılır; ayrıca koşu klasöründeki "kontrol" dosyasına yazılan
+"saldiri <ad>" komutuyla (ekrandaki tuşlar) hemen değiştirilebilir. Durum relay.jsonl'e yazılır.
+
+netns modunda (--mode netns) kayıp, gecikme ve hızı netem uygular; aktarıcı gateway namespace'inde
+çalışır, yalnızca saldırgandır ve kayıp saldırılarında netem'in kayıp oranını değiştirir.
 
 Kullanım (scripts/demo.py başlatır):
   python -m src.relay --run-dir D --t0 NS --attack surekli [--port-offset N] [--config C]
@@ -36,6 +39,7 @@ import heapq
 import random
 import select
 import socket
+import subprocess
 import time
 from pathlib import Path
 
@@ -48,10 +52,13 @@ RATE_KBIT = 250
 class Link:
     """Bir yönün hız ve gecikme kuyruğu: paketin karşıya varacağı anı hesaplar."""
 
-    def __init__(self, delay_ms: float, rate_kbit: float = RATE_KBIT):
+    def __init__(self, delay_ms: float, rate_kbit: float | None = RATE_KBIT):
+        """rate_kbit = None: hız sınırı yok (netns modunda hızı netem uygular)."""
         self.delay_ns, self.rate_kbit, self.busy_until = int(delay_ms * 1e6), rate_kbit, 0
 
     def arrival_ns(self, now_ns: int, size: int) -> int:
+        if self.rate_kbit is None:
+            return now_ns + self.delay_ns
         start = max(now_ns, self.busy_until)
         self.busy_until = start + int((size + LOWER_HEADER_BYTES) * 8 / self.rate_kbit * 1e6)
         return self.busy_until + self.delay_ns
@@ -60,8 +67,9 @@ class Link:
 class Attacker:
     """Hangi paketin atılacağına karar verir. Rastgelelik seed'lidir (tekrarlanabilir kayıp dizisi)."""
 
-    def __init__(self, cfg: dict, tl: demo.Timeline, seed: int):
-        self.cfg, self.tl, self.rng = cfg, tl, random.Random(seed)
+    def __init__(self, cfg: dict, tl: demo.Timeline, seed: int, emulate_loss: bool = True):
+        """emulate_loss = False (netns modu): rastgele kaybı netem uygular, burada yalnızca hedefli düşürme."""
+        self.cfg, self.tl, self.rng, self.emulate_loss = cfg, tl, random.Random(seed), emulate_loss
         self.manual: str | None = None              # ekrandan verilen komut zaman çizelgesini ezer
         self.manual_since = 0.0
         self.targets: dict[tuple[int, int], int] = {}   # (mesaj, deneme) -> düşürülecek parça
@@ -137,7 +145,7 @@ class Attacker:
 
     def drop(self, t: float, datagram: bytes, upstream: bool) -> bool:
         _, loss, kill = self.state(t)
-        if self.rng.random() < loss:
+        if self.emulate_loss and self.rng.random() < loss:
             self.dropped["kayip"] += 1
             return True
         parsed = protocol_v2.unpack_data(datagram) if upstream and kill else None
@@ -159,39 +167,87 @@ class Attacker:
         return False
 
 
+class NetemControl:
+    """netns modunda kayıp oranını değiştirir (iki yönde). Gecikme ve hız sabit kalır.
+
+    `tc qdisc change` kullanılır: kuyruktaki paketler silinmez (net_set.sh qdisc'i silip yeniden kurar,
+    bu da saldırı açılıp kapanırken fazladan kayıp yaratırdı). Root gerektirir; ilk kurulum
+    scripts/demo.py'de net_set.sh ile yapılır. Namespace ve arayüz adları scripts/net_common.sh'tekilerdir.
+    """
+
+    def __init__(self, cfg: dict, seed: int, suffix: str = ""):
+        self.cfg, self.seed, self.changes = cfg, seed, 0
+        self.ends = [(f"sensor{suffix}", "veth-s"), (f"gateway{suffix}", "veth-g")]
+        self.loss = cfg["base_loss_pct"] / 100
+
+    def set(self, loss: float) -> None:
+        if abs(loss - self.loss) < 1e-9:
+            return
+        self.changes += 1
+        for i, (namespace, interface) in enumerate(self.ends):
+            # Her değişiklikte ve her yönde farklı ama tekrarlanabilir tohum
+            seed = (self.seed * 1000 + self.changes * 2 + i) % (2 ** 31)
+            subprocess.run(["ip", "netns", "exec", namespace, "tc", "qdisc", "change", "dev", interface,
+                            "root", "netem", "limit", "10000", "delay", f"{self.cfg['delay_ms']}ms",
+                            "loss", "random", f"{100 * loss:g}%", "seed", str(seed),
+                            "rate", f"{RATE_KBIT}kbit"], check=True, capture_output=True)
+        self.loss = loss
+
+
+def read_command(path: Path, last: float) -> tuple[str | None, float]:
+    """Ekranın yazdığı komut dosyası ("saldiri <ad>"); değiştiyse (komut, yeni zaman damgası).
+
+    Ekran ve aktarıcı netns modunda farklı ağ namespace'lerindedir; dosya ikisinden de görünür.
+    """
+    try:
+        mtime = path.stat().st_mtime_ns
+    except FileNotFoundError:
+        return None, last
+    if mtime == last:
+        return None, last
+    return path.read_text().strip(), mtime
+
+
 def run(cfg: dict, run_dir: Path, t0_ns: int, tl: demo.Timeline, port_offset: int, seed: int,
-        stop_after_s: float) -> None:
+        stop_after_s: float, mode: str = "loopback", bind: str = "127.0.0.1", net_suffix: str = "") -> None:
+    """mode = "loopback": kayıp, gecikme ve hızı aktarıcı uygular.
+    mode = "netns": bunları veth üzerindeki netem uygular; aktarıcı yalnızca saldırgandır (hedefli düşürme,
+    enjeksiyon) ve kayıp saldırılarında netem'in kayıp oranını değiştirir."""
     ports = {k: v + port_offset for k, v in cfg["ports"].items()}
     log = demo.JsonLog(run_dir / "relay.jsonl")
-    attacker = Attacker(cfg, tl, seed)
-    up, down = Link(cfg["delay_ms"]), Link(cfg["delay_ms"])
+    netns = mode == "netns"
+    attacker = Attacker(cfg, tl, seed, emulate_loss=not netns)
+    netem = NetemControl(cfg, seed, net_suffix) if netns else None
+    delay = 0 if netns else cfg["delay_ms"]
+    up, down = Link(delay, None if netns else RATE_KBIT), Link(delay, None if netns else RATE_KBIT)
     from_sensor = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    from_sensor.bind(("127.0.0.1", ports["relay"]))
+    from_sensor.bind((bind, ports["relay"]))
     to_gateway = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     to_gateway.bind(("127.0.0.1", 0))
-    control = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    control.bind(("127.0.0.1", ports["control"]))
     for s in (from_sensor, to_gateway):
         s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20)
     gateway = ("127.0.0.1", ports["gateway"])
+    command_file, command_stamp = run_dir / "kontrol", 0
     sensor = None                                   # ilk paketten öğrenilir
     pending: list[tuple[int, int, socket.socket, bytes, tuple]] = []   # (varış, sıra, soket, veri, hedef)
-    sequence, last_report, last_attack = 0, -1, None
+    sequence, last_report, last_attack, last_poll = 0, -1, None, 0.0
     print("READY", flush=True)
 
     while (t := demo.now_s(t0_ns)) < stop_after_s:
         timeout = max(0.0, (pending[0][0] - time.monotonic_ns()) / 1e9) if pending else 0.2
-        ready, _, _ = select.select([from_sensor, to_gateway, control], [], [], min(timeout, 0.2))
+        ready, _, _ = select.select([from_sensor, to_gateway], [], [], min(timeout, 0.2))
         now = time.monotonic_ns()
         t = demo.now_s(t0_ns)
+        if t - last_poll >= 0.2:                    # komut dosyası ve netem kayıp oranı, saniyede 5 kez
+            last_poll = t
+            command, command_stamp = read_command(command_file, command_stamp)
+            words = (command or "").split()
+            if len(words) == 2 and words[0] == "saldiri" and (words[1] == "yok" or words[1] in cfg["attacks"]):
+                attacker.manual, attacker.manual_since = words[1], t
+            if netem:
+                netem.set(attacker.state(t)[1])
         for s in ready:
             datagram, sender = s.recvfrom(4096)
-            if s is control:
-                words = datagram.decode().split()
-                if len(words) == 2 and words[0] == "saldiri" and (words[1] == "yok"
-                                                                  or words[1] in cfg["attacks"]):
-                    attacker.manual, attacker.manual_since = words[1], t
-                continue
             upstream = s is from_sensor
             if upstream:
                 sensor = sender
@@ -216,7 +272,8 @@ def run(cfg: dict, run_dir: Path, t0_ns: int, tl: demo.Timeline, port_offset: in
         name, loss, kill = attacker.state(t)
         if int(t) != last_report or name != last_attack:   # saniyede bir ve saldırı değişince
             log.write(t=round(t, 3), attack=name, loss_pct=round(100 * loss, 2), kill_attempt=kill,
-                      passed=attacker.passed, **attacker.dropped, injected=dict(attacker.injected))
+                      passed=attacker.passed, **attacker.dropped, injected=dict(attacker.injected),
+                      netem_changes=netem.changes if netem else None)
             last_report, last_attack = int(t), name
     log.close()
 
@@ -230,12 +287,16 @@ def main() -> None:
     parser.add_argument("--port-offset", type=int, default=0)
     parser.add_argument("--seed", type=int)
     parser.add_argument("--duration", type=float)
+    parser.add_argument("--mode", choices=["loopback", "netns"], default="loopback")
+    parser.add_argument("--bind", default="127.0.0.1", help="sensör tarafı (netns: 0.0.0.0)")
+    parser.add_argument("--net-suffix", default="", help="namespace adı eki (NET_SUFFIX)")
     args = parser.parse_args()
     cfg = demo.load_config(args.config)
     tl = demo.timeline(cfg, args.attack)
     run(cfg, args.run_dir, args.t0, tl, args.port_offset,
         cfg["seed"] if args.seed is None else args.seed,
-        (args.duration or tl.total_s) + 30)   # sensörün son mesajı bitsin diye pay
+        (args.duration or tl.total_s) + 30,   # sensörün son mesajı bitsin diye pay
+        args.mode, args.bind, args.net_suffix)
 
 
 if __name__ == "__main__":

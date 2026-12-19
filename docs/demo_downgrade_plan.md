@@ -161,6 +161,7 @@ algoritma ve B, okuma başına enerji, geçen süre. Sunan kişi saldırıyı tu
 - [x] Sensör ve ağ geçidinin demo sürümü: mesaj başına değişen (algoritma, B), çok anahtar, HMAC'li ACK, taban kontrolü
 - [x] Loopback modu (aktarıcı), kayıp saldırıları ve canlı ekran (`scripts/demo.py`)
 - [x] Protokol saldırıları: sahte ACK, eski mesaj tekrarı, sahte parça
+- [x] netns + netem modu (`scripts/demo.py --mode netns`; kayıp saldırısı netem'i canlı değiştirir)
 - [ ] Koşu sırasında netem değiştiren zaman çizelgesi ve hedefli saldırgan (aktarıcı)
 - [ ] Canlı ekran
 - [ ] Tek seed'lik deneme koşusu, sonra tam deney (sudo)

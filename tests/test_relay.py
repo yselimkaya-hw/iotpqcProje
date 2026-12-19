@@ -103,3 +103,45 @@ def test_replay_sends_an_old_complete_attempt_periodically():
     assert first == fragments(0, 1)                      # en eski tam deneme
     assert a.replay(12.5) == []                          # süre dolmadı
     assert a.replay(12 + CFG["attacks"]["tekrar"]["replay_period_s"]) == fragments(0, 1)
+
+
+# --- netns modu (katman 3): root gerektirmeyen parçalar ---
+
+def test_link_without_rate_only_delays():
+    assert Link(delay_ms=0, rate_kbit=None).arrival_ns(123, 1500) == 123
+
+
+def test_command_file_is_read_once_per_change(tmp_path):
+    from src.relay import read_command
+    path = tmp_path / "kontrol"
+    assert read_command(path, 0) == (None, 0)
+    path.write_text("saldiri surekli\n")
+    command, stamp = read_command(path, 0)
+    assert command == "saldiri surekli"
+    assert read_command(path, stamp) == (None, stamp)
+
+
+def test_netem_change_command(monkeypatch):
+    from src import relay
+    calls = []
+    monkeypatch.setattr(relay.subprocess, "run", lambda args, **kw: calls.append(args))
+    netem = relay.NetemControl(CFG, seed=7, suffix="-w1")
+    netem.set(CFG["base_loss_pct"] / 100)               # değişiklik yok: komut yok
+    assert calls == []
+    netem.set(0.03)
+    assert [c[3] for c in calls] == ["sensor-w1", "gateway-w1"]
+    assert [c[4:9] for c in calls] == [["tc", "qdisc", "change", "dev", "veth-s"], ["tc", "qdisc", "change", "dev", "veth-g"]]
+    assert all("3%" in c and "50ms" in c and "250kbit" in c for c in calls)
+    assert calls[0][calls[0].index("seed") + 1] != calls[1][calls[1].index("seed") + 1]   # iki yön bağımsız
+
+
+def test_netns_mode_requires_root(monkeypatch):
+    from scripts import demo as runner
+    monkeypatch.setattr(runner.os, "geteuid", lambda: 1000)
+    with pytest.raises(SystemExit, match="root"):
+        runner.check_netns("")
+
+
+def test_netns_attacker_leaves_random_loss_to_netem():
+    a = Attacker({**CFG, "base_loss_pct": 100}, timeline("yok"), seed=1, emulate_loss=False)
+    assert not a.drop(5, b"\x03" + bytes(20), True)
