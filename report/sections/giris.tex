@@ -1,1 +1,120 @@
-% (yazılacak)
+% Giriş: problem, motivasyon, araştırma soruları, katkılar.
+\section{Giriş}
+\label{sec:giris}
+
+\subsection{Problem}
+
+Bir IoT sensörü, ölçtüğü değerlerin (okumaların) yolda değiştirilmediğini ve gerçekten kendisinden geldiğini
+alıcıya kanıtlamak zorundadır. Bunun için bugün yaygın olarak eliptik eğri imzaları (ör.\ Ed25519) ya da
+simetrik anahtarlı mesaj doğrulama kodları (MAC) kullanılıyor. Eliptik eğri imzaları yeterince büyük bir
+kuantum bilgisayar karşısında güvenli değildir \kaynak{Shor algoritması ve kuantum tehdidi}. Bu yüzden
+standart kuruluşları kuantum sonrası (PQC) imza algoritmalarını standartlaştırdı
+\kaynak{NIST PQC standartları: ML-DSA, SLH-DSA, FN-DSA}.
+
+PQC imzaları eliptik eğri imzalarından çok daha büyüktür. Bu çalışmada kullanılanlar:
+
+\begin{itemize}
+  \item Falcon-512: sabit uzunluklu sürümü 666 byte.
+  \item ML-DSA-44: 2420 byte.
+  \item ML-DSA-65: 3309 byte.
+  \item SLH-DSA-SHA2-128s: 7856 byte.
+  \item Ed25519 (karşılaştırma için): 64 byte.
+\end{itemize}
+
+Buna karşılık IEEE 802.15.4 çerçevesi en çok 127 byte taşır. Başlıklar çıkınca, bu çalışmadaki protokolde bir
+parçaya en çok 98 byte veri kalır. Dolayısıyla tek bir ML-DSA-44 imzası tek başına 25 parçaya bölünür.
+
+Kayıplı bir bağlantıda parça sayısı arttıkça mesajın eksiksiz ulaşma olasılığı hızla düşer. 6LoWPAN'ın
+parçalama mekanizmasında \cite{rfc4944} kaybolan tek bir parça, mesajın tamamının yeniden gönderilmesine yol
+açar. Böylece imza boyutu, enerji tüketimini ve gecikmeyi birlikte belirler.
+
+Bu çalışma şu soruyu inceliyor: kayıplı ve küçük çerçeveli bir bağlantıda, bir sensör hangi PQC imzasını
+kullanmalı ve tek imzayla kaç okumayı birlikte (batch hâlinde) göndermelidir? Bu seçimi ağ koşuluna göre
+değiştiren bir sensör, kaybı bilerek artıran bir saldırgana karşı nasıl korunur?
+
+\subsection{Motivasyon}
+
+\textbf{PQC geçişi ve uzun ömürlü cihazlar.} Endüstriyel ve çevresel izleme cihazları sahada uzun yıllar
+kalabilir \kaynak{IoT cihazlarının saha ömrü}. Bugün kurulan bir cihaz, kuantum tehdidinin gerçekleşebileceği
+dönemde hâlâ çalışıyor olabilir. Cihazın yazılımı ve anahtarları kolay değiştirilemiyorsa, imza algoritması
+baştan kuantum sonrası seçilmelidir \kaynak{PQC geçiş takvimi, IoT}.
+
+\textbf{Küçük çerçeveli, kayıplı bağlantılar.} 802.15.4/6LoWPAN ağlarında paket kaybı yaygındır. Kayıp oranı
+ortama göre değişir \kaynak{802.15.4 bağlantılarında ölçülen kayıp oranları}. Çerçeve küçük olduğu için PQC
+imzası birçok parçaya bölünür. Parça sayısı $n$ ve tek yön kayıp olasılığı $p$ iken bir denemenin başarılı
+olması için $n$ parçanın ve ACK'in hepsinin ulaşması gerekir. Bu olasılık $(1-p)^{n+1}$'dir. Örneğin ML-DSA-44, $B = 10$
+ve $f = 98$ ile $n = 28$ parça eder; \%5 kayıpta bir denemenin başarı olasılığı $0{,}95^{29} \approx 0{,}23$,
+beklenen deneme sayısı yaklaşık 4,4'tür. $f = 50$ ile $n = 55$ olur, başarı olasılığı $0{,}057$'ye ve
+beklenen deneme sayısı (sınırsız) yaklaşık 17,7'ye çıkar.
+
+Kısa imzalı ama imzalaması pahalı Falcon ile uzun imzalı ama imzalaması ucuz ML-DSA arasında, ağ koşuluna
+bağlı bir ödünleşim vardır. Bu ödünleşimi nicel olarak ortaya koymak, çalışmanın ilk amacıdır.
+
+\textbf{Neden MAC değil de imza?} MAC (ör.\ HMAC) çok daha küçük ve ucuzdur. Kuantum bilgisayarlara karşı da
+yeterli anahtar uzunluğuyla güvenli kabul edilir. İmzayı yine de gerekli kılan durumlar şunlardır:
+
+\begin{enumerate}
+  \item \emph{Birden çok doğrulayıcı.} Veriyi ağ geçidinin yanı sıra bulut servisi, denetçi ya da başka bir
+        kurum da doğrulayacaksa, MAC anahtarı her doğrulayıcıyla paylaşılmalıdır. Anahtarı bilen herkes sahte
+        mesaj da üretebilir.
+  \item \emph{Ağ geçidinin ele geçirilmesi.} MAC ile ağ geçidi ele geçirilirse saldırgan sensör adına mesaj
+        üretebilir. İmzada ağ geçidi yalnızca açık anahtarı tutar.
+  \item \emph{Sonradan doğrulanabilirlik ve inkâr edilemezlik.} Kaydedilen veri, yıllar sonra üçüncü bir
+        tarafça yine doğrulanabilir.
+\end{enumerate}
+
+Bu gerekçeler her uygulama için geçerli değildir. Tek alıcılı ve kapalı bir sistemde MAC yeterli ve çok daha
+ucuzdur. Çalışmanın demo sürümünde ACK'ler bu nedenle imzayla değil, HMAC ile doğrulanır
+(Bölüm~\ref{sec:guvenlik}). İmzalı bir ACK, kendisi kilobaytlarca yer tutacağı için uygun olmaz.
+
+\textbf{Batch hâlinde imzalama.} Her okumayı ayrı imzalamak hem imzalama enerjisini hem de imza byte'larını
+okuma sayısı kadar çoğaltır. $B$ okumayı tek imzayla göndermek bu maliyeti $B$'ye böler. Bedeli ise iki
+türlüdür. Birincisi, ilk okuma batch dolana kadar bekler. İkincisi, mesaj büyüdükçe parça sayısı ve dolayısıyla
+yeniden gönderim olasılığı artar. Bu yüzden $B$, algoritmayla birlikte seçilmesi gereken ikinci karardır.
+
+\subsection{Araştırma soruları}
+
+\begin{enumerate}
+  \item[\textbf{RQ1}] İmza algoritması, batch boyutu, kayıp oranı ve gecikme; teslim gecikmesini ve başarı
+        oranını nasıl etkiliyor?
+  \item[\textbf{RQ2}] Parça sayısı $n = \lceil (Bd + s)/f \rceil$, deneme başarısı $q = (1-p)^{n+1}$ ve
+        beklenen deneme sayısı $1/q$ üzerine kurulan analitik model ölçümleri ne kadar iyi açıklıyor?
+  \item[\textbf{RQ3}] Analitik model tabanlı (algoritma, $B$) seçici, sabit seçimlere ve elle yazılmış basit bir
+        kurala göre ne kazandırıyor? Bu seçici sensörde doğrudan çalıştırılabilir mi: kaç işlem, Cortex-M4'te
+        kaç cycle ve kaç µJ tutar, imzalama maliyetine göre ne kadardır?
+  \item[\textbf{RQ4}] Cihaz RAM'i (imzalama ve doğrulama stack'i, birleştirme tamponu) seçimi nasıl kısıtlıyor?
+  \item[\textbf{RQ5}] Ağ koşuluna göre seçim yapan bir sensör, kayıp enjekte ederek onu zayıf bir algoritmaya ya
+        da pahalı bir seçime iten saldırgana (downgrade) karşı nasıl korunur?
+\end{enumerate}
+
+\subsection{Katkılar}
+
+\begin{enumerate}
+  \item \textbf{Analitik model.} Parçalanmış ve tamamı yeniden gönderilen PQC imzalı mesajlar için başarı,
+        deneme sayısı, servis süresi, gönderen kuyruğu ve okuma başına enerji modeli kuruldu. Modelde Falcon'un
+        değişken imza uzunluğu ve deneme sınırı $K$ dikkate alınıyor. Model, ağ emülasyonunda 2256 koşuyla
+        doğrulandı ve gecikmeye uydurulmuş bir parametre içermiyor (Bölüm~\ref{sec:model},
+        \ref{sec:sonuclar}).
+  \item \textbf{Algoritma ve batch seçimi.} Dört senaryo, 56 ağ koşulu, üç güvenlik tabanı ve üç RAM bütçesi
+        (toplam 2016 durum) için kısıtlı en az enerji seçimleri hesaplandı. Algoritma geçiş noktaları,
+        enerjinin nereye harcandığı, RAM'in etkisi ve uygun seçeneğin kalmadığı koşullar raporlandı.
+  \item \textbf{Sensörde seçim.} Seçimleri öğrenen küçük bir karar ağacının yetersiz kaldığı (olumsuz bulgu)
+        gösterildi. Analitik seçici C'ye çevrildi; Python sürümüyle 2016 durumun 2016'sında aynı seçimi yaptığı
+        ve Cortex-M4 üzerindeki maliyeti QEMU komut sayısıyla verildi.
+  \item \textbf{Downgrade analizi.} Kayıp enjekte eden ve protokol paketleri üreten bir saldırgana karşı
+        güvenlik tabanı, histerezis, enerji üst sınırı, kimlikli ACK, tazelik kontrolü ve çok tamponlu birleştirme
+        incelendi. Gerçek soketler üzerinde yapılan deneyin sonuçları ağsız benzetimle karşılaştırıldı.
+  \item \textbf{Tekrarlanabilir düzenek.} Bütün deneyler config dosyasından ve sabit seed'le çalışıyor.
+        Sonuçlar CSV olarak repoda tutuluyor.
+\end{enumerate}
+
+Raporun kalanı şöyle düzenlenmiştir:
+\begin{itemize}
+  \item Bölüm~\ref{sec:ilgili}: ilgili çalışmalar.
+  \item Bölüm~\ref{sec:sistem}: sistem ve tehdit modeli.
+  \item Bölüm~\ref{sec:model}: analitik model.
+  \item Bölüm~\ref{sec:duzenek}: deney düzeneği.
+  \item Bölüm~\ref{sec:sonuclar}: sonuçlar.
+  \item Bölüm~\ref{sec:guvenlik}: güvenlik analizi.
+  \item Bölüm~\ref{sec:tartisma} ve \ref{sec:sinirliliklar}: tartışma ve sınırlılıklar.
+\end{itemize}
