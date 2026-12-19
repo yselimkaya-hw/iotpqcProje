@@ -60,3 +60,46 @@ def test_attacker_is_reproducible():
         rng = random.Random(0)
         return [a.drop(rng.uniform(0, 30), b"\x03" + bytes(20), True) for _ in range(500)]
     assert run(5) == run(5)
+
+
+# --- Protokol saldırıları (katman 2) ---
+
+def fragments(msg, attempt, count=6):
+    return [v2.pack_data(Header(2, msg, attempt, i, count, 10), b"x" * 98) for i in range(count)]
+
+
+def test_forged_ack_has_invalid_tag():
+    a = Attacker(CFG, timeline("sahte_ack"), seed=3)
+    out = a.inject(15, fragments(4, 1)[0])
+    assert [t for t, _ in out] == ["sensor"]
+    assert v2.unpack_ack(b"gercek-anahtar" * 2, out[0][1]) == "sahte"
+    assert a.inject(15, fragments(4, 1)[1]) == []          # denemede bir kez
+
+
+def test_fake_fragment_goes_behind_the_middle_fragment():
+    a = Attacker(CFG, timeline("sahte_parca"), seed=3)
+    out = [x for f in fragments(4, 1) for x in a.inject(15, f)]
+    assert len(out) == 1 and out[0][0] == "gateway_arkasina"
+    h, _ = v2.unpack_data(out[0][1])
+    assert (h.msg_id, h.attempt, h.index) == (4, 255, 3)
+
+
+def test_single_buffer_is_broken_by_one_inline_fake():
+    """v1'in tek tamponu: araya giren tek sahte parça denemeyi boşa çıkarır; v2'nin iki tamponu dayanır."""
+    fake = v2.pack_data(Header(2, 4, 255, 3, 6, 10), b"y" * 98)
+    stream = fragments(4, 1)[:4] + [fake] + fragments(4, 1)[4:]
+    for buffers, expected in ((1, None), (2, b"x" * 98 * 6)):
+        r = v2.Reassembler(98, buffers)
+        results = [r.add(*v2.unpack_data(p)) for p in stream]
+        assert results[-1] == expected
+
+
+def test_replay_sends_an_old_complete_attempt_periodically():
+    a = Attacker(CFG, timeline("tekrar"), seed=3)
+    for msg in range(3):
+        for f in fragments(msg, 1):
+            a.inject(11, f)
+    first = a.replay(12)
+    assert first == fragments(0, 1)                      # en eski tam deneme
+    assert a.replay(12.5) == []                          # süre dolmadı
+    assert a.replay(12 + CFG["attacks"]["tekrar"]["replay_period_s"]) == fragments(0, 1)

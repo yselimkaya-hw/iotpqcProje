@@ -12,8 +12,10 @@ from pathlib import Path
 
 BARS = " ▁▂▃▄▅▆▇█"
 SHORT = {"ML-DSA-44": "M", "ML-DSA-65": "6", "Falcon-padded-512": "F", "SLH-DSA-SHA2-128s": "S"}
-NAMES = {"yok": "yok", "surekli": "sürekli", "darbeli": "darbeli", "hedefli": "hedefli"}
-KEYS = {ord("0"): "yok", ord("1"): "surekli", ord("2"): "darbeli", ord("3"): "hedefli"}
+NAMES = {"yok": "yok", "surekli": "sürekli", "darbeli": "darbeli", "hedefli": "hedefli",
+         "sahte_ack": "sahte ACK", "tekrar": "eski mesaj tekrarı", "sahte_parca": "sahte parça"}
+KEYS = {ord("0"): "yok", ord("1"): "surekli", ord("2"): "darbeli", ord("3"): "hedefli",
+        ord("4"): "sahte_ack", ord("5"): "tekrar", ord("6"): "sahte_parca"}
 PHASES = {"normal": "SALDIRISIZ", "saldiri": "SALDIRI", "donus": "DÖNÜŞ"}
 
 
@@ -109,9 +111,11 @@ def draw(win, s: State) -> None:
     attack = s.relay[-1] if s.relay else {"attack": "yok", "loss_pct": 0, "kill_attempt": 0}
     detail = (f"deneme başına %{attack['kill_attempt'] * 100:.0f} olasılıkla tek parça" if attack["kill_attempt"]
               else f"{pct(attack['loss_pct'])} kayıp")
+    if attack["attack"] == "sahte_ack":
+        detail += " + her denemeye sahte ACK"
     put(f"Saldırı: {NAMES.get(attack['attack'], attack['attack'])} ({detail})",
         (red | bold) if attack["attack"] != "yok" else green)
-    put("Tuşlar: 0 yok   1 sürekli   2 darbeli   3 hedefli   q çıkış")
+    put("Tuşlar: 0 yok   1 sürekli   2 darbeli   3 hedefli   4 sahte ACK   5 eski mesaj   6 sahte parça   q çıkış")
     put("")
     if not s.messages or not s.start:
         put("Sensör başlıyor...")
@@ -147,6 +151,10 @@ def draw(win, s: State) -> None:
         put("Histerezis  bekleyen değişim yok")
     put(f"Reddedilen  ağ geçidi: {', '.join(f'{k} {v}' for k, v in sorted(s.rejected.items())) or 'yok'}   "
         f"sahte ACK (sensör): {m['forged_acks']}")
+    inj = attack.get("injected", {})
+    put(f"Saldırgan   sahte ACK {inj.get('sahte_ack', 0)} (v1'de sessiz kayıp olurdu: {inj.get('v1_sessiz_kayip', 0)})"
+        f"   eski mesaj {inj.get('tekrar', 0)}   sahte parça {inj.get('sahte_parca', 0)}"
+        f"   (birleştirici: {s.run.info['buffers']} tampon)")
     put("")
     # Son 'columns' saniye, sütun başına 2 s
     columns = max(10, min(90, width - 11))

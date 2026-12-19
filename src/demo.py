@@ -193,6 +193,8 @@ def summarize(run_dir: Path, tl: Timeline, floor: int) -> dict:
     last_other = max((m["sign_t"] for m in recovery if key(m) != base), default=end)
     back = [m["sign_t"] for m in recovery if key(m) == base and m["sign_t"] >= last_other]
     recovery_s = round(min(back) - end, 1) if back else None      # None: koşu bitene kadar dönmedi
+    relay = read_log(run_dir / "relay.jsonl")
+    injected = relay[-1].get("injected", {}) if relay else {}
     rejected = {}
     for e in gateway:
         if e.get("type") == "red":
@@ -212,4 +214,6 @@ def summarize(run_dir: Path, tl: Timeline, floor: int) -> dict:
         "changes": sum(key(a) != key(b) for a, b in zip(messages, messages[1:])),
         "forged_acks_rejected": messages[-1]["forged_acks"] if messages else 0,
         **{f"gateway_{k}": v for k, v in sorted(rejected.items())},
+        **{f"attacker_{k}": v for k, v in sorted(injected.items())},
+        "retries_per_message_attack": round(sum(m["attempts"] - 1 for m in attack) / max(1, len(attack)), 3),
     }

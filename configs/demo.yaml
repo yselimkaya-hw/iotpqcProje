@@ -30,6 +30,10 @@ demo:
     surekli: {loss_pct: 3}
     darbeli: {loss_pct: 3, period_s: 10}
     hedefli: {kill_attempt: 0.5}     # her denemede bu olasılıkla TEK parça düşürülür
+    # Protokol saldırıları (katman 2). Kayıp oranı temel kayıpta kalır.
+    sahte_ack: {kill_attempt: 0.5, forge_ack: true}   # her denemeye sahte ACK; yarısında mesajı düşürür
+    tekrar: {replay_period_s: 2}                     # kaydedilmiş eski bir mesajı her 2 s'de bir yeniden yollar
+    sahte_parca: {inject_fragment: true}             # her denemenin ortasına başka denemeden tek sahte parça
   timeline_s: {normal: 60, attack: 120, recovery: 120}   # saldırısız / saldırı / dönüş
   reassembly_buffers: 2
   ports: {relay: 47001, gateway: 47002, control: 47003}  # loopback modu; her koşu kendi kaydırmasını ekler

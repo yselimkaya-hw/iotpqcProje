@@ -311,8 +311,22 @@ tamponlu birleştirici); ölçümlerdeki v1 değişmez. Loopback modunda kayıp,
 ```bash
 .venv/bin/python scripts/demo.py                 # taban 1: saldırıda Falcon'a (kategori 1) iner
 .venv/bin/python scripts/demo.py --floor 2       # taban 2: iniş yok, enerji sınırlı yedek seçim
-.venv/bin/python scripts/demo.py --attack elle   # saldırıyı tuşla aç/kapa (0 yok, 1 sürekli, 2 darbeli, 3 hedefli)
+.venv/bin/python scripts/demo.py --attack elle   # saldırıyı tuşla aç/kapa (0 yok, 1 sürekli, 2 darbeli, 3 hedefli,
+                                                 # 4 sahte ACK, 5 eski mesaj, 6 sahte parça)
 .venv/bin/python scripts/demo.py --attack hedefli --cap yok --hysteresis off --no-screen
+```
+
+Protokol saldırıları (`--attack` ya da ekranda 4, 5, 6):
+
+| Saldırı | Saldırgan ne yapar | v1'de | v2'de |
+|---|---|---|---|
+| `sahte_ack` | Her denemeye sahte etiketli ACK; denemelerin yarısında mesajı düşürür | Sensör teslim edildi sanar, mesaj sessizce kaybolur | Etiket tutmaz, ACK sayılıp yok sayılır |
+| `tekrar` | Geçmiş, geçerli imzalı bir mesajı 2 s'de bir yeniden yollar | Ağ geçidi yine kabul eder | "eski" diye reddedilir |
+| `sahte_parca` | Her denemenin ortasına başka deneme numaralı tek sahte parça | Tek tampon sıfırlanır, deneme boşa gider (`--buffers 1` ile görülür) | İki tampon dayanır |
+
+```bash
+.venv/bin/python scripts/demo.py --attack sahte_parca --buffers 1   # v1 birleştiricisi: okumalar kaybolur
+.venv/bin/python scripts/demo.py --attack sahte_parca                # v2: etkisiz
 ```
 
 Zaman hızlandırılmıştır (stres senaryosu, T_s = 0,1 s, deadline 2 s). Bir koşu 300 s: 60 s saldırısız, 120 s

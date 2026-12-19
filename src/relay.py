@@ -12,6 +12,18 @@ Saldırılar (configs/demo.yaml, demo.attacks):
   hedefli  her denemede kill_attempt olasılıkla o denemenin TEK bir parçasını düşürür. Tek parça
            yeter, çünkü kayıp parçada bütün mesaj yeniden gönderilir.
 
+Protokol saldırıları (v2'nin her birini nasıl karşıladığı yanında):
+  sahte_ack    her denemenin ilk parçası görülünce sensöre sahte etiketli ACK yollar ve denemelerin
+               kill_attempt kadarında mesajı düşürür. v1'de sensör bu mesajı teslim edildi sanardı
+               (sessiz kayıp); v2'de etiket tutmaz, sensör sayar ve yok sayar.
+  tekrar       ağ geçidine ulaşmış bir mesajın parçalarını kaydeder, replay_period_s'de bir yeniden
+               yollar. v1 kabul ederdi; v2'de ağ geçidi "eski" diye reddeder.
+  sahte_parca  her denemenin ortasına aynı mesaja ait, başka deneme numaralı tek bir sahte parça sokar.
+               Tek tamponlu birleştiricide (v1; --buffers 1) birikmiş parçalar silinir, deneme boşa
+               gider; v2'nin iki tamponu buna dayanır.
+Sahte ACK sensöre hemen, eski mesaj ağ geçidine hemen yollanır. Sahte parça gerçek parçaların arasına
+girmelidir (öncesinde varsa ilk gerçek parça onun tamponunu siler); bu yüzden aynı kuyruğa konur.
+
 Saldırı zaman çizelgesine göre açılır; ayrıca kontrol portuna gelen "saldiri <ad>" komutuyla
 (ekrandaki tuşlar) hemen değiştirilebilir. Durum relay.jsonl'e yazılır.
 
@@ -55,6 +67,62 @@ class Attacker:
         self.targets: dict[tuple[int, int], int] = {}   # (mesaj, deneme) -> düşürülecek parça
         self.dropped = {"kayip": 0, "hedefli": 0}
         self.passed = 0
+        self.injected = {"sahte_ack": 0, "tekrar": 0, "sahte_parca": 0, "v1_sessiz_kayip": 0}
+        self.recorded: dict[tuple[int, int], list[bytes]] = {}   # tekrar için: (mesaj, deneme) -> parçalar
+        self.complete: list[list[bytes]] = []                   # bütün parçaları görülmüş denemeler
+        self.seen_attempts: dict[tuple[int, int], None] = {}     # sıralı küme: en eskisi önce atılır
+        self.last_replay = 0.0
+
+    def options(self, t: float) -> dict:
+        """O anki saldırının ayarları (protokol saldırıları için)."""
+        name, _ = self.attack(t)
+        return {} if name == "yok" else self.cfg["attacks"][name]
+
+    def inject(self, t: float, datagram: bytes) -> list[tuple[str, bytes]]:
+        """Sensörden gelen bir parça görüldükten sonra enjekte edilecek paketler: [(hedef, veri)].
+
+        hedef: "sensor" (hemen) ya da "gateway_arkasina" (aynı kuyrukta, bu parçanın arkasından).
+        Parçanın kendisi (atılmadıysa) ayrıca iletilir.
+        """
+        parsed = protocol_v2.unpack_data(datagram)
+        if parsed is None:
+            return []
+        h = parsed[0]
+        opts, out = self.options(t), []
+        attempt = (h.msg_id, h.attempt)
+        first = attempt not in self.seen_attempts
+        if first:
+            self.seen_attempts[attempt] = None
+            if len(self.seen_attempts) > 1000:
+                self.seen_attempts.pop(next(iter(self.seen_attempts)))
+        # Tekrar saldırısı için kayıt (yalnızca mesajın ilk denemesi, tam görülürse)
+        parts = self.recorded.setdefault(attempt, [])
+        parts.append(datagram)
+        if len(parts) == h.count:
+            self.complete.append(self.recorded.pop(attempt))
+            self.complete = self.complete[-20:]
+        if len(self.recorded) > 50:
+            self.recorded.pop(next(iter(self.recorded)))
+        if opts.get("forge_ack") and first:
+            body = bytes([protocol_v2.ACK2]) + h.msg_id.to_bytes(4, "big") + bytes([h.attempt])
+            out.append(("sensor", body + self.rng.randbytes(protocol_v2.TAG_BYTES)))   # anahtar yok: rastgele etiket
+            self.injected["sahte_ack"] += 1
+        if opts.get("inject_fragment") and h.index == h.count // 2:
+            # Deneme numarası 255: sensörün hiç kullanmadığı bir deneme (K <= 10)
+            fake = protocol_v2.Header(h.alg_id, h.msg_id, 255, h.index, h.count, h.batch)
+            # Gerçek parçaların ARASINA girmeli: aynı kuyruğa, ortadaki parçanın arkasına konur
+            out.append(("gateway_arkasina", protocol_v2.pack_data(fake, self.rng.randbytes(len(parsed[1])))))
+            self.injected["sahte_parca"] += 1
+        return out
+
+    def replay(self, t: float) -> list[bytes]:
+        """Tekrar saldırısı: zamanı geldiyse kaydedilmiş en eski tam denemenin parçaları."""
+        period = self.options(t).get("replay_period_s")
+        if not period or t - self.last_replay < period or len(self.complete) < 2:
+            return []
+        self.last_replay = t
+        self.injected["tekrar"] += 1
+        return self.complete[0]
 
     def attack(self, t: float) -> tuple[str, float]:
         """(o anki saldırı, saldırının başlangıcından beri geçen süre)"""
@@ -82,6 +150,10 @@ class Attacker:
                     self.targets.pop(next(iter(self.targets)))
             if self.targets[target] == h.index:
                 self.dropped["hedefli"] += 1
+                if self.options(t).get("forge_ack") and h.attempt == 1:
+                    # v1'de sensör ilk denemedeki sahte ACK'i kabul eder ve bu mesajı bir daha
+                    # göndermezdi: sessiz kayıp. v2'de sayılır ama bir şey değiştirmez.
+                    self.injected["v1_sessiz_kayip"] += 1
                 return True
         self.passed += 1
         return False
@@ -123,19 +195,28 @@ def run(cfg: dict, run_dir: Path, t0_ns: int, tl: demo.Timeline, port_offset: in
             upstream = s is from_sensor
             if upstream:
                 sensor = sender
-            if attacker.drop(t, datagram, upstream):
-                continue
-            link, out, dest = (up, to_gateway, gateway) if upstream else (down, from_sensor, sensor)
-            if dest is not None:
-                heapq.heappush(pending, (link.arrival_ns(now, len(datagram)), sequence, out, datagram, dest))
-                sequence += 1
+            injected = attacker.inject(t, datagram) if upstream else []
+            for target, packet in injected:
+                if target == "sensor":
+                    from_sensor.sendto(packet, sensor)
+            if not attacker.drop(t, datagram, upstream):
+                link, out, dest = (up, to_gateway, gateway) if upstream else (down, from_sensor, sensor)
+                if dest is not None:
+                    heapq.heappush(pending, (link.arrival_ns(now, len(datagram)), sequence, out, datagram, dest))
+                    sequence += 1
+            for target, packet in injected:
+                if target == "gateway_arkasina":
+                    heapq.heappush(pending, (up.arrival_ns(now, len(packet)), sequence, to_gateway, packet, gateway))
+                    sequence += 1
+        for packet in attacker.replay(t):
+            to_gateway.sendto(packet, gateway)
         while pending and pending[0][0] <= time.monotonic_ns():
             _, _, out, datagram, dest = heapq.heappop(pending)
             out.sendto(datagram, dest)
         name, loss, kill = attacker.state(t)
         if int(t) != last_report or name != last_attack:   # saniyede bir ve saldırı değişince
             log.write(t=round(t, 3), attack=name, loss_pct=round(100 * loss, 2), kill_attempt=kill,
-                      passed=attacker.passed, **attacker.dropped)
+                      passed=attacker.passed, **attacker.dropped, injected=dict(attacker.injected))
             last_report, last_attack = int(t), name
     log.close()
 

@@ -158,7 +158,9 @@ algoritma ve B, okuma başına enerji, geçen süre. Sunan kişi saldırıyı tu
 - [x] Kararlar (bölüm 9)
 - [x] Enerji üst sınırı ve ödünleşim eğrisi (`fig7_energy_cap.pdf`)
 - [x] HMAC'li ACK ve tazeliğin enerji maliyeti (`scripts/hmac_ack_cost.py`)
-- [ ] Sensör ve ağ geçidinin demo sürümü: mesaj başına değişen (algoritma, B), çok anahtar, HMAC'li ACK, taban kontrolü
+- [x] Sensör ve ağ geçidinin demo sürümü: mesaj başına değişen (algoritma, B), çok anahtar, HMAC'li ACK, taban kontrolü
+- [x] Loopback modu (aktarıcı), kayıp saldırıları ve canlı ekran (`scripts/demo.py`)
+- [x] Protokol saldırıları: sahte ACK, eski mesaj tekrarı, sahte parça
 - [ ] Koşu sırasında netem değiştiren zaman çizelgesi ve hedefli saldırgan (aktarıcı)
 - [ ] Canlı ekran
 - [ ] Tek seed'lik deneme koşusu, sonra tam deney (sudo)

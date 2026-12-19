@@ -34,11 +34,12 @@ def check_signature(alg: str, public_key: bytes, h: protocol.Header, message: by
 
 class Gateway:
     def __init__(self, cfg: dict, model: demo.Model, keys: dict[str, bytes], hmac_key: bytes,
-                 floor: int, log: demo.JsonLog, t0_ns: int):
+                 floor: int, log: demo.JsonLog, t0_ns: int, buffers: int | None = None):
         self.keys, self.hmac_key, self.floor, self.log, self.t0_ns = keys, hmac_key, floor, log, t0_ns
         self.reading_bytes = model.settings.link["reading_bytes"]
         self.category = {i.algorithm: i.nist_category for i in model.dev.implementations}
-        self.reassembler = protocol_v2.Reassembler(cfg["fragment_bytes"], cfg["reassembly_buffers"])
+        # buffers = 1: v1'in tek tamponlu davranışı (sahte parça saldırısını göstermek için)
+        self.reassembler = protocol_v2.Reassembler(cfg["fragment_bytes"], buffers or cfg["reassembly_buffers"])
         self.freshness = protocol_v2.Freshness()
 
     def reject(self, h: protocol.Header, reason: str, alg: str | None) -> None:
@@ -81,12 +82,14 @@ def main() -> None:
     parser.add_argument("--floor", type=int, required=True)
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--port-offset", type=int, default=0)
+    parser.add_argument("--buffers", type=int, help="birleştirici tampon sayısı (1: v1 davranışı)")
     args = parser.parse_args()
     cfg = demo.load_config(args.config)
     model = demo.Model(cfg)
     log = demo.JsonLog(args.run_dir / "gateway.jsonl")
     gateway = Gateway(cfg, model, demo.read_keys(args.run_dir / "keys", "pk"),
-                      (args.run_dir / "keys" / "hmac.key").read_bytes(), args.floor, log, args.t0)
+                      (args.run_dir / "keys" / "hmac.key").read_bytes(), args.floor, log, args.t0,
+                      args.buffers)
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:

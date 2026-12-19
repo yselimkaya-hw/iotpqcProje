@@ -5,6 +5,7 @@ Kullanım:
   .venv/bin/python scripts/demo.py                       # taban 1, 5x sınır, histerezis, sürekli saldırı
   .venv/bin/python scripts/demo.py --floor 2             # aynı saldırı, taban 2
   .venv/bin/python scripts/demo.py --attack elle         # saldırıyı ekrandan tuşla aç/kapa
+  .venv/bin/python scripts/demo.py --attack sahte_parca --buffers 1   # v1'in tek tamponuyla karşılaştırma
   .venv/bin/python scripts/demo.py --no-screen           # ekransız; sonunda özet yazar
 
 Zaman çizelgesi (configs/demo.yaml, demo.timeline_s): 60 s saldırısız, 120 s saldırı, 120 s dönüş.
@@ -70,7 +71,8 @@ def _start(module: str, args: list, run_dir: Path, wait_ready: bool) -> subproce
 
 
 def launch(run_dir: Path, attack: str, floor: int, cap: float | None, hysteresis: bool,
-           seed: int | None = None, port_offset: int = 0, config: Path = demo.CONFIG) -> Running:
+           seed: int | None = None, port_offset: int = 0, config: Path = demo.CONFIG,
+           buffers: int | None = None) -> Running:
     """Anahtarları üretir, aktarıcıyı, ağ geçidini ve sensörü başlatır (loopback modu)."""
     cfg = demo.load_config(config)
     seed = cfg["seed"] if seed is None else seed
@@ -84,8 +86,9 @@ def launch(run_dir: Path, attack: str, floor: int, cap: float | None, hysteresis
     try:
         processes["relay"] = _start("src.relay", [*common, "--attack", attack, "--port-offset",
                                                   port_offset, "--seed", seed], run_dir, True)
-        processes["gateway"] = _start("src.demo_gateway", [*common, "--floor", floor, "--port-offset",
-                                                           port_offset], run_dir, True)
+        processes["gateway"] = _start("src.demo_gateway", [
+            *common, "--floor", floor, "--port-offset", port_offset,
+            *(["--buffers", buffers] if buffers else [])], run_dir, True)
         processes["sensor"] = _start("src.demo_sensor", [
             *common, "--floor", floor, "--cap", "yok" if cap is None else cap,
             "--hysteresis", "on" if hysteresis else "off", "--duration", tl.total_s,
@@ -96,7 +99,7 @@ def launch(run_dir: Path, attack: str, floor: int, cap: float | None, hysteresis
         raise
     info = {"mode": "loopback", "attack": attack, "floor": floor, "cap_multiple": cap,
             "hysteresis": hysteresis, "seed": seed, "port_offset": port_offset,
-            "hysteresis_cfg": cfg["hysteresis"]}
+            "hysteresis_cfg": cfg["hysteresis"], "buffers": buffers or cfg["reassembly_buffers"]}
     (run_dir / "kosu.json").write_text(json.dumps(info, ensure_ascii=False, indent=1))
     return Running(run_dir, t0, tl, processes, ("127.0.0.1", ports["control"]), info)
 
@@ -119,6 +122,8 @@ def main() -> None:
     parser.add_argument("--run-dir", type=Path)
     parser.add_argument("--seed", type=int)
     parser.add_argument("--config", type=Path, default=demo.CONFIG)
+    parser.add_argument("--buffers", type=int, help="ağ geçidinin birleştirici tamponu (1: v1 davranışı)")
+    parser.add_argument("--port-offset", type=int, default=0, help="aynı anda birden çok koşu için")
     args = parser.parse_args()
     cfg = demo.load_config(args.config)
     if args.attack not in (*cfg["attacks"], "yok", "elle"):
@@ -127,7 +132,8 @@ def main() -> None:
     cap = cfg["energy_cap_multiple"] if args.cap is None else (None if args.cap == "yok" else float(args.cap))
     run_dir = args.run_dir or ROOT / "results" / "demo" / datetime.now().strftime("%Y%m%d-%H%M%S")
 
-    r = launch(run_dir, args.attack, floor, cap, args.hysteresis == "on", args.seed, config=args.config)
+    r = launch(run_dir, args.attack, floor, cap, args.hysteresis == "on", args.seed, config=args.config,
+               buffers=args.buffers, port_offset=args.port_offset)
     try:
         if args.no_screen:
             print(f"Koşu: {run_dir} ({r.timeline.total_s:.0f} s)")
