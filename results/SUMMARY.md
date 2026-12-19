@@ -101,8 +101,9 @@ pqm4 uygulaması da 666 byte üretir. Değişken uzunluklu Falcon-512 ayrıca ka
 
 ## 2. Model doğrulaması
 
-Ölçüm: 6 kampanyada 2248 koşu, 222.500 mesaj; alıcıda geçersiz çıkan imza yok. Modelde gecikmeye
-uydurulmuş parametre yoktur. Doğrulama ölçümleri **değişken uzunluklu Falcon-512** ile yapılmıştır.
+Ölçüm: 7 kampanyada 2256 koşu, 226.500 mesaj; alıcıda geçersiz çıkan imza yok. Modelde gecikmeye
+uydurulmuş parametre yoktur. Aşağıdaki ilk beş doğrulama **değişken uzunluklu Falcon-512** ile yapılmıştır;
+ana sonuçtaki sabit uzunluklu Falcon ayrıca doğrulandı (bu bölümün sonu).
 
 **İlk ızgara (1400 koşu, T_s = 0,1 s).** Başarı oranı R² = 0,992; ortalama deneme 0,972; kuyruk hariç
 gecikme 0,976 (en az 10 teslimi olan 957 koşu). Sapmalar rastlantıyla uyumlu: |z| > 2 oranı başarıda
@@ -164,6 +165,28 @@ doğrulamasındaki uç koşunun tekrarıdır. Ortalama bekleme:
   2,1 ile 15,2 s arası ölçüldü.
 
 Dayanak: `fig5_repeat_distribution.pdf`, `results/repeat_outlier.csv`, `scripts/analyze_repeats.py`.
+
+**Sabit uzunluklu Falcon (Falcon-padded-512) ağ doğrulaması (8 koşu, 500'er mesaj, 19 Aralık 2026).**
+Seçicinin Falcon seçtiği bölgeden 8 nokta (B = 2/5/10, p = %1-10, D = 10-200 ms, f = 50/98).
+
+| Koşul | Başarı %, ölçüm / model | Deneme, ölçüm / model | z | Servis ms, ölçüm / model | z |
+|---|---|---|---|---|---|
+| B10 p1 D100 f50 | 100 / 100 | 1,240 / 1,235 | 0,2 | 345,7 / 344,1 | 0,2 |
+| B10 p2 D50 f98 | 100 / 100 | 1,266 / 1,274 | −0,3 | 207,8 / 209,6 | −0,3 |
+| B5 p2 D200 f50 | 100 / 100 | 1,374 / 1,439 | −1,8 | 649,3 / 681,5 | −1,8 |
+| B5 p5 D50 f50 | 99,60 / 99,37 | 2,546 / 2,502 | 0,5 | 480,9 / 470,5 | 0,6 |
+| B10 p5 D10 f98 | 99,80 / 99,96 | 1,852 / 1,850 | 0,0 | 179,4 / 179,0 | 0,1 |
+| B10 p5 D200 f98 | 99,80 / 99,96 | 1,878 / 1,850 | 0,5 | 897,3 / 881,9 | 0,6 |
+| B2 p10 D50 f98 | 99,60 / 99,26 | 2,498 / 2,562 | −0,7 | 425,1 / 436,1 | −0,7 |
+| B2 p10 D200 f98 | 99,00 / 99,26 | 2,720 / 2,562 | 1,8 | 1284,3 / 1204,7 | 1,9 |
+
+- Model başarısı 8 koşunun 8'inde ölçümün %95 güven aralığında. Servis süresi R² = 0,992; deneme ve
+  servis süresinde |z| > 2 olan koşu yok. Geçersiz imza yok.
+- 8 koşunun kayıpları netem'in üreteciyle yeniden hesaplandı ve birebir aynı çıktı. Teslim sayıları ve son
+  koşudaki deneme fazlalığı (2,72'ye karşı 2,56) koşudan önce bu hesapla öngörülmüştü; fark seed'den gelir.
+
+Dayanak: `results/falcon_padded_check.csv`, `results/runs_falcon_padded_summary.csv`,
+`configs/runs_falcon_padded.yaml`, `scripts/analyze_falcon_padded.py`.
 
 ## 3. Seçim tabloları (hedef: enerji)
 
@@ -247,8 +270,7 @@ Stres, taban 1, ≥ 64 KB'de çözümsüz koşullar: p ≥ %10'un hepsi (24); p 
 - Deadline'lar varsayımdır. Yalnızca 32 byte'lık okuma, K = 10 ve 250 kbit/s incelendi.
 
 **Ölçüm ve model**
-- **Ana sonuçtaki sabit uzunluklu Falcon ağ üzerinde ayrıca ölçülmedi.** Model, değişken uzunluklu Falcon
-  ve diğer algoritmalarla doğrulandı; sabit uzunluk yalnızca parça sayısını sabitler.
+- Sabit uzunluklu Falcon ağda yalnızca 8 noktada doğrulandı (bölüm 2); geniş doğrulama değişken uzunlukla yapıldı.
 - Seçimler modelden hesaplanır; seçilen çiftlerin enerjisi ölçülmemiştir.
 - ρ 1'e çok yakınken kısa koşular ortalama beklemeyi güvenilir vermez (bölüm 2).
 - İmza uzunluğu ölçümü seed'lenemez (liboqs kendi rastgeleliğini kullanır); sonuç dosyası repodadır.

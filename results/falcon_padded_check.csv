@@ -1,0 +1,9 @@
+name,messages,n,invalid_signatures,success_measured,success_model,success_ci_low,success_ci_high,success_model_in_ci,attempts_measured,attempts_model,attempts_z,service_measured_ms,service_model_ms,service_error_pct,service_z,delivered,netem_delivered,netem_attempts,same_as_netem
+Falcon-padded-512_B10_p1_D100_f50,500,20,0,1.0,1.0,0.99238,1.0,True,1.24,1.235,0.21,345.7,344.1,-0.48,0.22,500,500,1.24,True
+Falcon-padded-512_B10_p2_D50_f98,500,11,0,1.0,1.0,0.99238,1.0,True,1.266,1.2743,-0.32,207.8,209.6,0.88,-0.34,500,500,1.266,True
+Falcon-padded-512_B5_p2_D200_f50,500,17,0,1.0,0.99999,0.99238,1.0,True,1.374,1.4386,-1.82,649.3,681.5,4.96,-1.79,500,500,1.374,True
+Falcon-padded-512_B5_p5_D50_f50,500,17,0,0.996,0.99367,0.98553,0.9989,True,2.546,2.5016,0.53,480.9,470.5,-2.16,0.6,498,498,2.546,True
+Falcon-padded-512_B10_p5_D10_f98,500,11,0,0.998,0.99958,0.98876,0.99965,True,1.852,1.8498,0.04,179.4,179.0,-0.24,0.06,499,499,1.852,True
+Falcon-padded-512_B10_p5_D200_f98,500,11,0,0.998,0.99958,0.98876,0.99965,True,1.878,1.8498,0.5,897.3,881.9,-1.72,0.55,499,499,1.878,True
+Falcon-padded-512_B2_p10_D50_f98,500,8,0,0.996,0.99256,0.98553,0.9989,True,2.498,2.562,-0.74,425.1,436.1,2.59,-0.67,498,498,2.498,True
+Falcon-padded-512_B2_p10_D200_f98,500,8,0,0.99,0.99256,0.97681,0.99572,True,2.72,2.562,1.83,1284.3,1204.7,-6.2,1.89,495,495,2.72,True
