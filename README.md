@@ -261,6 +261,7 @@ doğrulanması için geçerlidir; seçici ve yeni ölçümler f = 50 ve 98 kulla
 .venv/bin/python scripts/train_tree.py
 # Araştırma sorusu 5, ağsız ön benzetim ve enerji üst sınırı (tasarım: docs/demo_downgrade_plan.md, ~3 dk)
 .venv/bin/python scripts/simulate_adaptive.py
+.venv/bin/python scripts/hmac_ack_cost.py      # demo: HMAC'li ACK'in enerji maliyeti
 # Makale şekilleri (yukarıdakiler tr ve en için çalıştıktan sonra)
 .venv/bin/python scripts/paper_figures.py
 ```

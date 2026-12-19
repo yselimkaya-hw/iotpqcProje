@@ -1,0 +1,13 @@
+# Demo sürümünün (protokol v2) ayarları. Eski ölçümlerin protokolü (src/protocol.py) değişmez.
+
+security:
+  hmac_tag_bytes: 8           # ACK'e eklenen kesilmiş HMAC-SHA256 etiketi (ACK 6 -> 14 byte)
+  # Sensörün bir ACK'i doğrulaması: HMAC-SHA256 = 4 SHA-256 sıkıştırması (anahtar ipad/opad,
+  # iç blok, dış blok; ipad/opad önceden hesaplanırsa 2). Blok başına cycle Cortex-M4'te ÖLÇÜLMEDİ:
+  # cömert bir üst sınır olarak 5000 alındı; sonucun bu varsayıma duyarlılığı ayrıca raporlanır.
+  hmac_blocks: 4
+  sha256_block_cycles: 5000
+  cycle_sensitivity: [1, 10]  # blok cycle'ının bu katları için de hesapla
+  # Tazelik: mesaj ID'si zaten imzalanan veride (protocol.signed_data). Ağ geçidi, sensör başına son
+  # kabul edilen ID'den büyük olmayanı uygulamaya iletmez. Ek byte yoktur.
+  freshness_extra_bytes: 0

@@ -447,3 +447,29 @@ Saldırı penceresinde, histerezisli politika. Enerji artışı = aynı politika
 
 Dayanak: `fig7_energy_cap.pdf`, `results/adaptive_energy_cap.csv`, `results/adaptive_simulation.csv`,
 `configs/adaptive.yaml` (`energy_cap_multiples`), `src/adaptive.py` (`Adapter._fallback`).
+
+## 10. Demo sürümü: HMAC'li ACK ve tazelik kontrolünün maliyeti
+
+Yalnızca demo sürümüne (protokol v2) eklenecek; eski ölçümlerin protokolü (`src/protocol.py`) değişmez. Hesaptır,
+ölçülmedi.
+
+- **Kimlikli ACK:** ACK'e paylaşılan anahtarla 8 byte'lık kesilmiş HMAC-SHA256 eklenir (6 → 14 byte). Sensör,
+  teslim edilen her mesajda 8 byte fazla alır ve bir HMAC doğrular (4 SHA-256 bloğu).
+- **Tazelik:** mesaj ID'si zaten imzalanan verinin içinde (`protocol.signed_data`). Ağ geçidi sensör başına son
+  kabul edilen ID'yi tutar ve ondan büyük olmayanı uygulamaya iletmez (yalnızca ACK'i yeniler). **Ek byte yok.**
+  Sensör yeniden başlayınca ID sıfırlanmamalı: sayaç flash'ta tutulmalı.
+- Kayıp modeli değişmez (q parça sayısına bağlı, ACK'in uzunluğuna değil). ACK'in hatta kalma süresi deneme başına
+  0,256 ms uzar.
+
+Okuma başına enerji artışı, `selection.csv`'deki 747 enerji seçimi üzerinden:
+
+| SHA-256 bloğu başına cycle | Mesaj başına ek (radyo + CPU) | Ortalama artış | En çok artış |
+|---|---|---|---|
+| 5.000 (varsayım) | 15,9 + 15,7 µJ | %0,19 | %0,33 |
+| 50.000 (10 kat) | 15,9 + 157,1 µJ | %1,05 | %1,80 |
+
+- Blok başına cycle Cortex-M4'te ölçülmedi; 5.000 cömert bir üst sınır olarak alındı. 10 katında bile artış %2'nin
+  altında. Ana sonuçlardaki hiçbir sayı bu yüzden değişmez.
+- Sensörde ipad/opad durumları önceden hesaplanırsa blok sayısı 4'ten 2'ye iner.
+
+Dayanak: `results/hmac_ack_cost.csv`, `configs/demo.yaml` (`security`), `scripts/hmac_ack_cost.py`.

@@ -146,8 +146,9 @@ algoritma ve B, okuma başına enerji, geçen süre. Sunan kişi saldırıyı tu
 1. **Uygun seçenek yokken ne yapılsın?** *Karar (19 Aralık): okuma başına enerji üst sınırı, parametre olarak
    (saldırısız optimumun 2, 5, 10 katı).* Sonuç `results/SUMMARY.md` bölüm 9'da: taban 2'de 5× sınır, sürekli
    saldırıda enerjiyi 12 kattan 3,5 kata indiriyor, kaybolan okuma %11,3'ten %15,3'e çıkıyor.
-2. **Protokol değişsin mi?** Kimlikli ACK ve tazelik kontrolü yeni bir protokol sürümü demektir. Öneri: eski ölçümlere
-   dokunmadan yalnızca demo sürümüne eklemek.
+2. **Protokol değişsin mi?** *Karar (19 Aralık): evet, yalnızca demo sürümüne (protokol v2); eski ölçümlerin
+   protokolüne dokunulmaz.* Maliyet `results/SUMMARY.md` bölüm 10'da: okuma başına ortalama %0,19, en çok %0,33.
+   Tazelik için mesaj ID'si kullanılır (zaten imzalı), ek byte yok.
 3. **Ağ geçidinde taban kontrolü:** kaç anahtar saklanacağı (algoritma başına bir). Öneri: yalnızca tabanı sağlayanlar.
 
 ## 10. Yapılacaklar
@@ -156,6 +157,7 @@ algoritma ve B, okuma başına enerji, geçen süre. Sunan kişi saldırıyı tu
 - [x] Ağsız benzetim
 - [x] Kararlar (bölüm 9)
 - [x] Enerji üst sınırı ve ödünleşim eğrisi (`fig7_energy_cap.pdf`)
+- [x] HMAC'li ACK ve tazeliğin enerji maliyeti (`scripts/hmac_ack_cost.py`)
 - [ ] Sensör ve ağ geçidinin demo sürümü: mesaj başına değişen (algoritma, B), çok anahtar, HMAC'li ACK, taban kontrolü
 - [ ] Koşu sırasında netem değiştiren zaman çizelgesi ve hedefli saldırgan (aktarıcı)
 - [ ] Canlı ekran
