@@ -39,13 +39,22 @@ yapılmadan bilinebiliyor. Bu araç iki soruyu birbirinden ayırmak için kullan
 \textbf{İmza işlemleri.} İmzalama ve doğrulama liboqs~0.17.0 ile yapıldı \cite{liboqs}. Bütün ölçümlerde
 alıcıda geçersiz çıkan imza olmadı.
 
-Sensörün Cortex-M4 üzerindeki imzalama süresi iki biçimde ele alındı:
+Ölçümlerde imzalama bilgisayarda yapıldı. Sensörün Cortex-M4 üzerindeki imzalama süresi
+(pqm4 cycle sayısı / 168~MHz) analizin amacına göre üç biçimde kullanıldı:
 \begin{itemize}
-  \item Servis süresi kampanyasında ($f = 98$), bilgisayardaki imzalama süresi ölçümden çıkarıldı ve analizde
-        pqm4 süresi eklendi. İlk ızgarada imzalama bilgisayarda yapıldı; model doğrulamasında bu farkın
-        nasıl ele alındığı yazar tarafından kontrol edilmeli \dogrula.
-  \item Kuyruk kampanyalarında, sensör programı imzalamadan sonra pqm4 süresine tamamlayana kadar bekledi.
-        Böylece kuyruk gerçekçi biçimde oluştu.
+  \item \textbf{Model doğrulaması.} Model, ölçümle aynı koşullarla çalıştırıldı: imzalama süresi olarak
+        bilgisayarda ölçülen ortalama imzalama süresi girildi (ana ızgarada o ızgaranın kendi ortalaması,
+        sınır ve sabit uzunluklu Falcon kampanyalarında \texttt{device.yaml}'daki bilgisayar ortalaması).
+  \item \textbf{Seçici ve enerji hesabı.} Seçici, ölçülen servis süresini kullanmaz. Analitik modeli
+        doğrudan M4 imzalama süresiyle çalıştırır. Enerjideki imzalama payı da M4 cycle sayısından hesaplanır.
+        ``Ölçülen servis süresi $-$ bilgisayardaki imzalama süresi $+$ M4 imzalama süresi'' dönüşümü yalnızca
+        1~s kuyruk doğrulamasında kullanıldı: servis süresi örnekleri $f = 98$ kampanyasından alındı ve
+        bu biçimde sensöre çevrildi.
+  \item \textbf{Gerçek zamanlı kuyruk deneyleri.} Uzun kuyruk, 1~s doğrulama ve tekrar kampanyalarında, ayrıca
+        uyarlamalı demo ile downgrade deneyinde, sensör programı imzalamaya başladığı andan itibaren M4
+        imzalama süresi dolana kadar bekledi. Bekleme tam olarak bilgisayardaki ve M4'teki sürenin büyüğü
+        kadardır; bütün algoritmalarda M4 süresi daha uzun olduğu için (Ed25519'da 2,95~ms'ye karşı
+        0,34~ms) bu, M4 süresine eşittir. Böylece kuyruk gerçekçi biçimde oluştu.
 \end{itemize}
 
 \subsection{Ölçüm kampanyaları}
