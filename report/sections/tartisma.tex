@@ -1,1 +1,79 @@
-% (yazılacak)
+% Tartışma: bulguların anlamı ve pratik öneriler. Yeni sayı yok; önceki bölümlerden.
+\section{Tartışma}
+\label{sec:tartisma}
+
+\subsection{Bulguların anlamı}
+
+\textbf{İmza boyutu ile imzalama maliyeti arasındaki denge ağ koşuluna bağlı.} Kayıpsız bağlantıda
+ML-DSA-44'ün ucuz imzalaması belirleyicidir. Endüstriyel senaryoda, $p = 0$ iken okuma başına enerjisi
+Falcon'un yaklaşık yarısıdır (1,00 ve 2,02~mJ).
+
+Kayıp arttıkça durum değişir. ML-DSA-44'ün enerjisinin büyük kısmı radyoda harcandığı için yeniden gönderimden
+daha çok etkilenir. Daha önemlisi, ML-DSA-44 kısıtlar yüzünden büyük batch'leri kullanamaz hâle gelir ve
+enerjisi sıçrar.
+
+Geçiş noktası senaryoya ve gecikmeye göre \%0,25 ile \%3,5 arasında değişiyor. Gerçek 802.15.4 ağlarında
+görülen kayıp oranları bu aralığa düşüyorsa \kaynak{802.15.4 saha kayıp ölçümleri}, sabit bir algoritma
+seçimi bazı koşullarda belirgin biçimde yanlış olur.
+
+\textbf{Sabit seçimin bedeli çoğu zaman enerji değil, çalışmamaktır.} ML-DSA-44 $B = 10$, uygulanabildiği her
+yerde zaten en iyi seçimdir. Ancak taban~1 ve 64~KB'de çözümü olan 128 durumun 82'sinde kısıtları bozar. Bu
+nedenle seçicinin asıl katkısı, enerji tasarrufundan çok, sensörü kısıtlar içinde çalışır tutmaktır.
+
+$B = 1$'e göre ise yaklaşık \%85 enerji tasarrufu vardır. Yani ``her okumayı ayrı imzala'' yaklaşımı PQC ile
+çok pahalıdır.
+
+\textbf{Analitik model hem doğru hem ucuz.} Model, gecikmeye uydurulmuş parametre içermeden başarı oranını
+$R^2 = 0{,}992$ ile açıklıyor. Kuyruğu, kararlı duruma ulaşan koşularda Lindley yöntemiyle $R^2 = 0{,}947$
+ile açıklıyor.
+
+Aynı model 2~KB'lık kodla sensörde çalışabiliyor. Bu durum, öğrenilmiş bir yaklaşık modele gerek bırakmıyor.
+Karar ağacı denemesi bunu doğruluyor: 61 byte'lık ağaç, öğretmeninin yerini tutmadı ve görülmemiş okuma
+aralıklarına genellemedi.
+
+Makine öğrenmesinin burada kazandırdığı küçük bellek avantajı, kısıt bozma riskine değmiyor. Cihazdaki asıl
+maliyet modelin kendisi değil, deadline için yapılan Monte Carlo benzetimidir.
+
+\textbf{Uyarlama bir saldırı yüzeyi açıyor.} Kayıba göre algoritma değiştiren bir sensör, kaybı kontrol eden
+saldırgana bir kaldıraç verir. Saldırgan imzaya dokunmadan, yalnızca paket düşürerek sensörü taban~1'de
+saldırı süresinin \%85--90'ında Falcon'a indirebiliyor.
+
+Bu iniş tek başına bir kırılma değildir: Falcon-512 de NIST kategori~1 güvenliğindedir. Ancak sistemin
+güvenlik düzeyi, en zayıf kabul edilen algoritmayla belirlenir. Kategori~1 kabul edilebilir değilse taban~2
+gerekir. Taban~2 inişi engelliyor; bedeli enerji ve geç kalan okumalardır.
+
+\textbf{Histerezis bir güvenlik önlemi değildir.} Histerezis salınımı azaltıyor. Ancak sürekli bir saldırıda
+yalnızca küçük bir gecikme ekliyor ve tabanın altında geçen süreyi değiştirmiyor. Downgrade'e karşı koruma,
+tabandan ve ağ geçidinin kabul politikasından gelmelidir.
+
+\textbf{Küçük protokol ayrıntıları büyük açıklar yaratıyor.} Kimliği doğrulanmayan ACK ve tek tamponlu
+birleştirici, imzanın sağladığı güvenceyi kısmen boşa çıkarıyor. Tek tamponlu birleştiricide, deneme başına
+tek bir sahte parça saldırı boyunca okumaların \%100'ünü kaybettirdi. İmza bunu engelleyemez, çünkü imza
+yalnızca birleştirme tamamlandıktan sonra kontrol edilir. Bu açıkları kapatan önlemlerin hesaplanan maliyeti
+düşüktür (okuma başına ortalama \%0,19).
+
+\subsection{Pratik öneriler}
+
+Bulgular, uzun ömürlü bir 802.15.4 sensörü tasarlayan biri için şu önerileri destekliyor. Bunlar bu
+çalışmanın cihaz ve ağ modeli içinde geçerlidir; genellenmeden önce Bölüm~\ref{sec:sinirliliklar}'daki
+sınırlılıklar dikkate alınmalıdır.
+
+\begin{enumerate}
+  \item \textbf{Okumaları batch hâlinde imzalayın.} $B = 1$ yerine $B = 5$--$10$, okuma başına enerjiyi
+        yaklaşık \%85 azaltabiliyor. Deadline izin verdiği ölçüde $B$ büyütülmelidir.
+  \item \textbf{En büyük parça yükünü kullanın.} $f = 98$, $f = 50$'ye göre daha fazla koşulda çözüm bırakıyor.
+        Örneğin taban~1, 64~KB'de \%10 kayıpta yalnızca $f = 98$ ile çözüm var.
+  \item \textbf{Algoritmayı sabitlemek yerine (algoritma, $B$) çiftini koşula göre seçin.} Analitik model
+        sensörde çalışabiliyor. Monte Carlo örnek sayısı 10.000 civarında tutulursa maliyet tipik durumda bir
+        imzalamadan düşük kalıyor.
+  \item \textbf{RAM'i imzalamaya göre planlayın.} 16~KB'de yalnızca düşük bellekli ML-DSA uygulamaları sığıyor;
+        enerji ortalama \%34,7 artıyor. Taban~1 ve 2 için 64~KB yeterli.
+  \item \textbf{Güvenlik tabanını hem sensörde hem ağ geçidinde uygulayın.} Taban yalnızca sensörde olursa,
+        tabanın altındaki imzayı kabul eden bir ağ geçidi bütün sistemi o düzeye indirir.
+  \item \textbf{Uygun seçenek kalmadığında enerjiyi sınırlayın.} Benzetimde 5$\times$ sınır makul bir orta
+        nokta oldu. 2$\times$ sınır deadline'ı bozdu, sınırsız politika ise enerjiyi 12 katına çıkardı.
+  \item \textbf{ACK'leri doğrulayın, tazelik kontrolü yapın ve birden çok birleştirme tamponu kullanın.}
+        Hesaplanan maliyetleri, enerji modelindeki diğer kalemlerin yanında küçüktür.
+  \item \textbf{Kategori düşüşlerini kaydedin.} Taban~1'de çalışmak zorunluysa, sensörün ne zaman ve ne kadar
+        süre kategori~1'e indiği raporlanmalıdır. Uzun süren bir iniş, bir saldırı belirtisi olabilir.
+\end{enumerate}
