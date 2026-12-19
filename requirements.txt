@@ -8,3 +8,4 @@ ninja==1.13.2           # cmake'in kullandığı derleme aracı
 numpy==2.5.5            # analiz
 matplotlib==3.11.2      # makale grafikleri
 scikit-learn==1.10.0    # küçük karar ağacı (araştırma sorusu 3)
+pypandoc_binary==1.17   # pandoc: raporun Word/ODT sürümü (scripts/build_docx.sh)

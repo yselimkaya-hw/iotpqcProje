@@ -1,40 +1,80 @@
 # Kayıplı IoT bağlantılarında PQC imzalı veri iletimi
 
-Bir IoT sensörü, B adet okumayı tek bir post-kuantum imzayla imzalayıp kayıplı bir ağdan
-gönderir. Bu proje; imza algoritması, batch boyutu, kayıp ve gecikmenin teslim süresini ve
-başarı oranını nasıl etkilediğini ölçer. Amaç ve araştırma soruları: [CLAUDE.md](CLAUDE.md).
+Bitirme projesi (sürüm `v1.0-bitirme`). Bir IoT sensörü B adet okumayı tek bir post-kuantum imzayla imzalar ve
+802.15.4/6LoWPAN tarzı küçük parçalar hâlinde kayıplı bir bağlantıdan gönderir. Tek bir parça kaybolursa
+mesajın tamamı yeniden gönderilir. Proje şu soruları inceler (ayrıntı: [CLAUDE.md](CLAUDE.md)):
 
-Şu an hazır olanlar: imza algoritmaları, ağ emülasyonu, UDP iletim katmanı ve
-otomatik ölçüm koşucusu.
+1. İmza algoritması, batch boyutu, kayıp ve gecikme; teslim gecikmesini ve başarıyı nasıl etkiliyor?
+2. Analitik model (n = ⌈(Bd+s)/f⌉, q = (1−p)^(n+1)) ölçümleri ne kadar iyi açıklıyor?
+3. Modele dayalı (algoritma, B) seçici ne kazandırıyor ve sensörde çalışabilir mi?
+4. Cihaz RAM'i seçimi nasıl kısıtlıyor?
+5. Uyarlamalı seçici, kayıp enjekte eden bir saldırgana (downgrade) karşı nasıl korunur?
 
-## Klasörler
+Algoritmalar: Falcon-512, ML-DSA-44, ML-DSA-65, SLH-DSA-SHA2-128s; referans Ed25519.
+**Bütün bulgular, tablolar ve sınırlılıklar: [results/SUMMARY.md](results/SUMMARY.md).**
+Rapor: [report/rapor.docx](report/rapor.docx) (ve `.odt`), LaTeX kaynağı `report/`.
+
+## Klasör yapısı
 
 | Klasör | İçerik |
 |---|---|
-| `src/` | Python modülleri |
-| `scripts/` | Kurulum, ağ ve kontrol scriptleri |
-| `configs/` | Deney yapılandırmaları (TOML) ve ölçüm ızgarası (YAML) |
-| `data/raw/` | Izgaranın ham ölçümleri, yapılandırma başına bir klasör |
-| `results/` | Ölçüm çıktıları (CSV, repoya girmez) |
-| `firmware/` | Gerçek cihaz kodu (henüz boş) |
-| `tests/` | Testler |
+| `src/` | Python modülleri: imzalar, protokol (v1 ve v2), sensör, ağ geçidi, analitik model (`src/model/`), seçici, uyarlamalı seçici, demo bileşenleri |
+| `scripts/` | Komut satırı araçları: kurulum, ağ emülasyonu, ölçüm koşucuları, analizler, şekiller, rapor üretimi |
+| `configs/` | Deney ayarları (YAML/TOML): ızgara, kampanyalar, cihaz, senaryolar, demo, downgrade deneyi |
+| `data/` | Ham ölçümler (`raw*/`, yapılandırma başına bir klasör) ve Falcon imza boyutu dağılımı; repoda |
+| `results/` | Özet (`SUMMARY.md`), sonuç CSV'leri ve makale şekilleri (`figures/paper/`) repoda; diğer çıktılar git'e girmez |
+| `firmware/` | Cortex-M4 tarafı: bellek ölçümü ve analitik seçicinin C sürümü, QEMU'da ([firmware/README.md](firmware/README.md)) |
+| `report/` | Rapor: LaTeX bölümleri, kaynakça, Word/ODT çıktısı, jüri soruları |
+| `docs/` | Tasarım notları (demo ve downgrade planı) |
+| `tests/` | Testler (`pytest`) |
 
-## 1. Kurulum (sudo gerekmez)
+## 1. Kurulum
 
 Gerekenler: Linux, Python 3.11+, `git`, `gcc`, OpenSSL geliştirme dosyaları, `iproute2`, `iputils` (ping).
+İsteğe bağlı: LibreOffice (raporun ODT'si ve kontrol PDF'i), `arm-none-eabi-gcc` ve `qemu-system-arm` (firmware),
+`pdftoppm`/`pdfinfo` (poppler; rapor kontrolü).
 
 ```bash
-scripts/install_liboqs.sh
+scripts/install_liboqs.sh                 # sudo gerekmez
+.venv/bin/python -m pytest                # kurulumu doğrula
 ```
 
 Script sırasıyla:
 
 1. `.venv/` içinde bir Python ortamı kurar ve `requirements.txt`'teki paketleri yükler
-   (`cmake` ve `ninja` da buradadır, sisteme kurulmaz).
+   (`cmake`, `ninja` ve rapor için pandoc'u getiren `pypandoc_binary` da buradadır, sisteme kurulmaz).
 2. liboqs 0.17.0 kaynağını geçici bir klasöre indirir.
 3. Yalnızca projedeki PQC algoritmalarını derler ve sonucu `.local/` içine koyar.
 
 Kaldırmak için `.venv/` ve `.local/` klasörlerini silmek yeterlidir.
+
+**sudo kuralı:** ağ namespace'i ve `tc` gerektiren her şey (ölçüm ızgarası, kampanyalar, demo ve downgrade
+deneyinin netns modu) `sudo` ile çalışır; Python yolu `.venv/bin/python` olmalıdır. Analizler, benzetimler,
+şekiller, loopback demo ve rapor sudo gerektirmez.
+
+## Sonuçları yeniden üretme
+
+Ham ölçümler `data/` altında repodadır; analizler ölçüm yapmadan yeniden çalıştırılabilir. Seed'ler sabittir:
+aynı komut aynı CSV'leri üretir. Ayrıntılar aşağıdaki numaralı bölümlerdedir.
+
+| Adım | Komut | Ürettiği | sudo | Süre |
+|---|---|---|---|---|
+| Ölçüm ızgarası (RQ1, RQ2) | `scripts/run_grid.py` (bölüm 6) | `data/raw/`, `results/grid_summary.csv` | evet | `--dry-run` tahmin eder |
+| Ölçüm kampanyaları | `scripts/run_grid.py --grid configs/runs_*.yaml` (bölüm 8) | `data/raw_*/` | evet | 0,1-2,6 saat/kampanya |
+| Model doğrulaması (RQ2) | `scripts/analyze_model.py` | `results/model_vs_measured.csv`, `results/figures/success_rate.pdf`, `latency_scatter.pdf` | hayır | ~15 s |
+| Kuyruk doğrulaması | `scripts/analyze_queue.py [--grid configs/runs_long.yaml]` | `results/queue_*.csv`, `queue_*.pdf` | hayır | ~1 dk |
+| Sınır, uç koşu, Falcon | `analyze_boundary.py`, `analyze_repeats.py`, `compare_falcon.py`, `analyze_falcon_padded.py` | `boundary_check.csv`, `repeat_outlier.csv`, `falcon_*.csv` | hayır | saniyeler |
+| Seçici (RQ3, RQ4) | `scripts/select_report.py` | `results/selection.csv`, `no_option.csv`, geçiş haritaları | hayır | ~1 dk |
+| Sabit seçimler, karar ağacı (RQ3) | `compare_baselines.py`, `train_tree.py` | `results/baseline_*.csv`, `results/tree_evaluation.csv`, `firmware/selector/tree_data.h` | hayır | ~1 dk |
+| Sensörde seçici, RAM (RQ3, RQ4) | `firmware/bench/fetch.sh`, `scripts/measure_firmware.py`, `scripts/onboard_model.py` | `results/firmware_*.csv`, `results/onboard_model.csv` | hayır | dakikalar |
+| Downgrade benzetimi (RQ5) | `scripts/simulate_adaptive.py` | `results/adaptive_simulation.csv`, `adaptive_energy_cap.pdf` | hayır | ~4 dk |
+| Downgrade deneyi, loopback | `scripts/downgrade_experiment.py` (bölüm 9) | `results/downgrade_experiment_loopback.csv`, `downgrade_vs_simulation_loopback.csv` | hayır | ~36 dk |
+| Downgrade deneyi, netns | `scripts/downgrade_experiment.py --mode netns ...` (bölüm 9) | `..._netns.csv` | evet | ~36 dk |
+| Darbeli saldırı tekrarı | `downgrade_experiment.py --repeat [--mode netns ...]` | `results/downgrade_repeat_*.csv` | netns: evet | ~25 dk/mod |
+| Makale şekilleri | `scripts/paper_figures.py` (yukarıdakilerden sonra) | `results/figures/paper/{tr,en,png}/` | hayır | ~10 s |
+| Rapor | `scripts/build_docx.sh` (bölüm 10) | `report/rapor.docx`, `report/rapor.odt` | hayır | ~30 s |
+
+Bütün komutlar `.venv/bin/python scripts/...` biçiminde, proje kökünden çalıştırılır.
 
 ## 2. İmza kontrolü
 
@@ -365,9 +405,25 @@ for w in 0 1 2 3; do sudo NET_SUFFIX=-w$w scripts/net_down.sh; done
 - `results/downgrade_vs_simulation_<mod>.csv`: ölçüm ile benzetim yan yana. Ölçüm, benzetim
   ortalamasından 2 standart sapmadan fazla saparsa `fark` sütununda işaretlenir.
 
-## 10. Rapor taslağı
+**Tekrarlı ölçüm ve yeniden koşu.** Ana deney her koşulu bir kez koşar. İki ek seçenek var:
 
-`report/` altında IEEE dergi şablonunda (IEEEtran) bir Türkçe taslak var. Her bölüm `report/sections/` altında
+```bash
+# --repeat: config'teki "repeat" koşulları (darbeli saldırı, taban 1) x 5 seed; önce netns, sonra loopback
+sudo .venv/bin/python scripts/downgrade_experiment.py --repeat --mode netns --net-suffixes=-w0,-w1,-w2,-w3
+.venv/bin/python scripts/downgrade_experiment.py --repeat
+# --rerun: ana deneyden seçilen koşular, kendi seed'leriyle, --copies kez (varsayılan 2)
+sudo .venv/bin/python scripts/downgrade_experiment.py --mode netns --net-suffixes=-w0,-w1,-w2,-w3 \
+    --rerun darbeli_taban1_sinir5_histkapali,darbeli_taban1_sinir5_histacik
+```
+
+- `--repeat`: `results/downgrade_repeat_<mod>.csv` (koşu başına) ve `results/downgrade_repeat_comparison.csv`
+  (koşul başına netns / loopback / benzetim, ortalama ± standart sapma; enerji oranı ortak paydayla da).
+- `--rerun`: `results/downgrade_rerun_<mod>.csv`; ekrana ilk koşuyla yan yana yazar.
+- netns modunda yazılan bütün dosyalar sudo'yu çağıran kullanıcıya geri verilir.
+
+## 10. Rapor
+
+`report/` altında IEEE dergi şablonunda (IEEEtran) Türkçe rapor var. Her bölüm `report/sections/` altında
 ayrı bir dosyadır. Şekiller `results/figures/paper/tr/` klasöründen gelir. Metinde iki tür işaret bulunur:
 - `[DOĞRULA]`: kontrol edilmesi gereken bilgi.
 - `[KAYNAK: konu]`: eklenmesi gereken kaynak.
@@ -379,8 +435,7 @@ Jüri soruları `report/juri_sorulari.md` dosyasındadır.
 gerekir.
 
 ```bash
-.venv/bin/pip install pypandoc_binary     # bir kez
-scripts/build_docx.sh
+scripts/build_docx.sh     # pandoc requirements.txt ile kurulur (pypandoc_binary)
 ```
 
 Script şu işleri yapar:
