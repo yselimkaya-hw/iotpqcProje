@@ -9,7 +9,7 @@ alıcıya kanıtlamak zorundadır. Bunun için bugün yaygın olarak eliptik eğ
 simetrik anahtarlı mesaj doğrulama kodları (MAC) kullanılıyor. Eliptik eğri imzaları yeterince büyük bir
 kuantum bilgisayar karşısında güvenli değildir \kaynak{Shor algoritması ve kuantum tehdidi}. Bu yüzden
 standart kuruluşları kuantum sonrası (PQC) imza algoritmalarını standartlaştırdı
-\kaynak{NIST PQC standartları: ML-DSA, SLH-DSA, FN-DSA}.
+\cite{fips204,fips205} \kaynak{FN-DSA (Falcon) standardı}.
 
 PQC imzaları eliptik eğri imzalarından çok daha büyüktür. Bu çalışmada kullanılanlar:
 
@@ -21,7 +21,7 @@ PQC imzaları eliptik eğri imzalarından çok daha büyüktür. Bu çalışmada
   \item Ed25519 (karşılaştırma için): 64 byte.
 \end{itemize}
 
-Buna karşılık IEEE 802.15.4 çerçevesi en çok 127 byte taşır. Başlıklar çıkınca, bu çalışmadaki protokolde bir
+Buna karşılık IEEE 802.15.4 çerçevesi en çok 127 byte taşır \cite{ieee802154}. Başlıklar çıkınca, bu çalışmadaki protokolde bir
 parçaya en çok 98 byte veri kalır. Dolayısıyla tek bir ML-DSA-44 imzası tek başına 25 parçaya bölünür.
 
 Kayıplı bir bağlantıda parça sayısı arttıkça mesajın eksiksiz ulaşma olasılığı hızla düşer. 6LoWPAN'ın

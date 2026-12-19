@@ -7,11 +7,11 @@
 
 Ölçümler tek bir Linux bilgisayarda yapıldı. Sensör ve ağ geçidi ayrı ağ ad alanlarında (network namespace)
 çalışan Python programlarıdır. İki ad alanı bir veth çiftiyle bağlandı. Her iki veth arayüzüne ayrı bir netem
-kuyruğu kuruldu; böylece kayıp her iki yönde ayrı ayrı uygulandı. netem ayarları şunlardır:
+kuyruğu kuruldu \cite{netem}; böylece kayıp her iki yönde ayrı ayrı uygulandı. netem ayarları şunlardır:
 \begin{itemize}
   \item tek yön gecikme $D$;
   \item bağımsız kayıp (\texttt{loss random}) $p$;
-  \item hız sınırı 250~kbit/s;
+  \item hız sınırı 250~kbit/s (802.15.4'ün 2,4~GHz veri hızı \cite{ieee802154});
   \item kuyruk sınırı 10.000 paket.
 \end{itemize}
 Kayıp üretecinin seed'i, yapılandırmanın seed'inden ve yönden türetildi.
@@ -125,7 +125,7 @@ sayfalarından alındı \cite{stm32f407,cc2420}. Bu değerlerin hiçbiri bu çal
 
 \begin{table}[t]
 \centering
-\caption{İmza uygulamaları (Cortex-M4, pqm4). Stack: imzalama, anahtar ve mesaj tamponları hariç.}
+\caption{İmza uygulamaları (Cortex-M4, pqm4). Kat.: NIST güvenlik kategorisi \cite{fips204,fips205}. Stack: imzalama, anahtar ve mesaj tamponları hariç.}
 \label{tab:cihaz}
 \begin{tabular}{@{}lrrrr@{}}
 \toprule

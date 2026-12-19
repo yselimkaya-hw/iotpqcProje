@@ -33,7 +33,7 @@ Mesaj, $f$ byte'lık parçalara bölünür. Yalnızca son parça kısa olabilir.
 eklenir. Başlıkta şu alanlar bulunur: tür, algoritma, mesaj ID (4 byte), deneme numarası, parça indeksi,
 toplam parça sayısı ve $B$.
 
-802.15.4 çerçevesinin üst sınırı 127 byte'tır. Bir parça için bu sınırın dağılımı şöyledir:
+802.15.4 çerçevesinin üst sınırı 127 byte'tır \cite{ieee802154}. Bir parça için bu sınırın dağılımı şöyledir:
 \begin{itemize}
   \item 11 byte MAC başlığı (kısa adres ve FCS dahil);
   \item 5 byte 6LoWPAN sonraki-parça başlığı \cite{rfc4944};
@@ -79,7 +79,7 @@ tahminine dayanır:
         deneme kendi parça sayısıyla hesaba katılır.
   \item \textbf{Gecikme tahmini.} ACK hangi denemeye ait olduğunu taşıdığı için RTT ölçümü belirsiz değildir.
         $D = (\text{RTT} - \text{gönderim süresi})/2$, $1/8$ katsayılı üstel ortalamayla yumuşatılır
-        \kaynak{RFC 6298}.
+        \cite{rfc6298}.
 \end{itemize}
 
 Seçim analitik modelle yapılır (Bölüm~\ref{sec:secici}). Kurallar şunlardır:

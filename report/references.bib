@@ -1,11 +1,8 @@
 % Yalnızca projede gerçekten kullanılan kaynaklar. İlgili çalışmalar metinde [KAYNAK: konu] olarak
 % bekliyor; onları yazar ekleyecek.
 %
-% Projede kullanılan ama listeye henüz eklenmemiş kaynaklar (karar yazarın):
-%   - RFC 6298 (RTT tahmincisindeki 1/8 katsayısı, src/adaptive.py)
-%   - IEEE Std 802.15.4 (127 byte çerçeve sınırı, 250 kbit/s)
-%   - NIST FIPS 204 (ML-DSA), FIPS 205 (SLH-DSA); Falcon / FN-DSA belgesi
-%   - Linux netem (tc-netem kılavuzu)
+% Projede kullanılan ama listeye henüz eklenmemiş kaynak (karar yazarın):
+%   - Falcon / FN-DSA belgesi (FIPS 206 taslağı ya da Falcon şartnamesi)
 
 @misc{pqm4,
   title        = {pqm4: Post-quantum crypto library for the {ARM} {Cortex-M4}},
@@ -73,4 +70,48 @@
   address   = {Melbourne},
   year      = {1976},
   note      = {Sayfa numaraları \%\%DOĞRULA\%\%},
+}
+
+@misc{rfc6298,
+  author       = {V. Paxson and M. Allman and J. Chu and M. Sargent},
+  title        = {Computing {TCP}'s Retransmission Timer},
+  howpublished = {RFC 6298, IETF},
+  year         = {2011},
+  month        = jun,
+}
+
+@misc{ieee802154,
+  author       = {{IEEE}},
+  title        = {{IEEE} Standard for Low-Rate Wireless Networks},
+  howpublished = {IEEE Std 802.15.4-2020},
+  year         = {2020},
+  note         = {127 byte'lık en büyük çerçeve ve 2,4~GHz'te 250~kbit/s veri hızı. Revizyon %%DOĞRULA%%},
+}
+
+@techreport{fips204,
+  author       = {{National Institute of Standards and Technology}},
+  title        = {Module-Lattice-Based Digital Signature Standard},
+  institution  = {NIST},
+  type         = {FIPS},
+  number       = {204},
+  year         = {2024},
+  month        = aug,
+  doi          = {10.6028/NIST.FIPS.204},
+}
+
+@techreport{fips205,
+  author       = {{National Institute of Standards and Technology}},
+  title        = {Stateless Hash-Based Digital Signature Standard},
+  institution  = {NIST},
+  type         = {FIPS},
+  number       = {205},
+  year         = {2024},
+  month        = aug,
+  doi          = {10.6028/NIST.FIPS.205},
+}
+
+@misc{netem,
+  title        = {tc-netem(8): Network Emulator},
+  howpublished = {Linux kılavuz sayfası, iproute2},
+  note         = {Ölçümlerde kullanılan sürüm: iproute2-7.3.0 %%DOĞRULA%%},
 }
