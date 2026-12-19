@@ -89,6 +89,9 @@ yeniden gönderim olasılığı artar. Bu yüzden $B$, algoritmayla birlikte se�
 
 \subsection{Katkılar}
 
+Aşağıdaki katkılar bu çalışmanın kapsamıyla sınırlıdır: ağ Linux üzerinde emüle edildi, cihaz değerleri
+literatürden ve veri sayfalarından alındı.
+
 \begin{enumerate}
   \item \textbf{Analitik model.} Parçalanmış ve tamamı yeniden gönderilen PQC imzalı mesajlar için başarı,
         deneme sayısı, servis süresi, gönderen kuyruğu ve okuma başına enerji modeli kuruldu. Modelde Falcon'un
@@ -98,8 +101,8 @@ yeniden gönderim olasılığı artar. Bu yüzden $B$, algoritmayla birlikte se�
   \item \textbf{Algoritma ve batch seçimi.} Dört senaryo, 56 ağ koşulu, üç güvenlik tabanı ve üç RAM bütçesi
         (toplam 2016 durum) için kısıtlı en az enerji seçimleri hesaplandı. Algoritma geçiş noktaları,
         enerjinin nereye harcandığı, RAM'in etkisi ve uygun seçeneğin kalmadığı koşullar raporlandı.
-  \item \textbf{Sensörde seçim.} Seçimleri öğrenen küçük bir karar ağacının yetersiz kaldığı (olumsuz bulgu)
-        gösterildi. Analitik seçici C'ye çevrildi; Python sürümüyle 2016 durumun 2016'sında aynı seçimi yaptığı
+  \item \textbf{Sensörde seçim.} Bu çalışmanın verisiyle eğitilen, seçimleri öğrenen küçük bir karar ağacı
+        yetersiz kaldı (olumsuz bulgu). Analitik seçici C'ye çevrildi; Python sürümüyle 2016 durumun 2016'sında aynı seçimi yaptığı
         ve Cortex-M4 üzerindeki maliyeti QEMU komut sayısıyla verildi.
   \item \textbf{Downgrade analizi.} Kayıp enjekte eden ve protokol paketleri üreten bir saldırgana karşı
         güvenlik tabanı, histerezis, enerji üst sınırı, kimlikli ACK, tazelik kontrolü ve çok tamponlu birleştirme

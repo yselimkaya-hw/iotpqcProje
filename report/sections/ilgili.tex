@@ -20,10 +20,9 @@ doldurulmalı; her paragrafın son cümlesi, bu çalışmanın o gruptan farkın
         enerjiye etkisi \kaynak{PQC TLS/DTLS IoT ölçümleri} \kaynak{PQC ve EDHOC / OSCORE}.
 \end{itemize}
 
-\textit{Fark:} Bu çalışmalar çoğunlukla algoritmanın kendisini ya da el sıkışmayı ölçer; bağlantı kaybı ve
-parçalama altındaki uçtan uca maliyeti, özellikle tüm mesajın yeniden gönderildiği durumu, ayrıca ele
-almaz \kaynak{bu iddiayı destekleyen ya da çürüten kaynak}. Bu iddia kaynak taramasından sonra yeniden
-değerlendirilmeli \dogrula.
+\textit{Fark:} Bu çalışmaların çoğu el sıkışmaya ya da anahtar değişimine odaklanır. Bu çalışma ise veri
+aşamasını ele alır: batch hâlinde imzalamayı, sensörün imzalama enerjisi ile radyo enerjisi arasındaki
+ödünleşimi ve ölçümle doğrulanmış bir analitik modeli \dogrulanot{kaynak taramasından sonra}.
 
 \subsection{Kısıtlı bağlantılarda parçalama ve yeniden gönderim}
 
@@ -61,8 +60,11 @@ durumu modeller. Parça bazında tekrarın kazancı gelecek çalışma olarak b�
         \kaynak{TinyML ile ağ parametresi seçimi}.
 \end{itemize}
 
-\textit{Fark:} Burada seçim, ölçümle doğrulanmış bir analitik modelden ve açık kısıtlardan (güvenlik tabanı, RAM,
-kararlılık, başarı, deadline) türetilir. Öğrenilmiş bir modelin bu seçimin yerini tutmadığı ayrıca gösterilir.
+\textit{Fark:} Bu çalışmada seçim, ölçümle doğrulanmış bir analitik modelden ve açık kısıtlardan (güvenlik
+tabanı, RAM, kararlılık, başarı, deadline) türetilir. Ayrıca, bu çalışmanın verisiyle eğitilen küçük bir karar
+ağacının bu seçimin yerini tutmadığı gösterilir; bu, öğrenilmiş modeller hakkında genel bir sonuç değildir.
+Bu yaklaşımın uyarlamalı yöntemlerden farkı netleştirilmeli
+\dogrulanot{kaynak taramasından sonra}.
 
 \subsection{Downgrade saldırıları ve savunmaları}
 
@@ -80,4 +82,5 @@ kararlılık, başarı, deadline) türetilir. Öğrenilmiş bir modelin bu seçi
 
 \textit{Fark:} Bu çalışmadaki saldırgan bir müzakere mesajını değiştirmez. Seçicinin girdisi olan kayıp
 oranını değiştirerek, sensörü \emph{kendi kurallarıyla} zayıf bir seçime iter. Savunma da bu nedenle
-müzakereden değil, seçicinin kısıtlarından (güvenlik tabanı) ve alıcı tarafı politikasından gelir.
+müzakereden değil, seçicinin kısıtlarından (güvenlik tabanı) ve alıcı tarafı politikasından gelir. Bu saldırı
+biçiminin literatürde ne ölçüde incelendiği ayrıca değerlendirilmeli \dogrulanot{kaynak taramasından sonra}.
