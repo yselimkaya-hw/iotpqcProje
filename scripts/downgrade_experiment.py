@@ -33,6 +33,7 @@ import argparse
 import csv
 import itertools
 import json
+import os
 import queue
 import statistics
 import sys
@@ -56,10 +57,15 @@ STARTUP_S = runner.STARTUP_S + 2       # anahtar üretimi ve süreçlerin kapanm
 def write_csv(path: Path, rows: list[dict]) -> None:
     """Satırları CSV'ye yazar; sütunlar bütün satırların anahtarlarının birleşimi (ilk görülme sırasıyla)."""
     fields = list(dict.fromkeys(k for r in rows for k in r))
-    with open(path, "w", newline="") as f:
+    # Önce geçici dosyaya yazılıp yerine konur: eski dosya başka kullanıcıya (sudo ile root'a) ait olsa da
+    # klasör yazılabilirse üzerine yazılabilir.
+    tmp = path.with_suffix(".tmp")
+    with open(tmp, "w", newline="") as f:
         writer = csv.DictWriter(f, fields)
         writer.writeheader()
         writer.writerows(rows)
+    os.replace(tmp, path)
+    runner.give_back(path)        # sudo ile çalışıldıysa dosya çağıran kullanıcıya geçer
 
 
 def conditions(exp: dict) -> list[dict]:

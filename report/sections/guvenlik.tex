@@ -194,8 +194,7 @@ hedefli & 2 & -- & 1,86 / 1,79 & 1,0 / 0,6 & 19,3 / 17,3 \\
 \textbf{Sonuçlar} (Tablo~\ref{tab:downgrade}):
 \begin{itemize}
   \item \textbf{Taban~1'de saldırgan, saldırı süresinin \%85--90'ında sensörü kategori~1'e (Falcon) indiriyor.}
-        Bu sonuç ağsız benzetimle aynı. netns modunda sürekli ve hedefli saldırıda da aynı, darbeli saldırıda daha
-        düşük çıktı (aşağıda).
+        Bu sonuç ağsız benzetimle ve netns moduyla aynı (darbeli saldırı için aşağıdaki tekrarlı ölçüme bakın).
   \item \textbf{Taban~2 inişi engelliyor.} Bedeli, enerjinin 1,6--1,9 katına çıkması ve okumaların \%10--24'ünün
         geç kalması.
   \item \textbf{Stres senaryosunda 5$\times$ enerji sınırı hiç devreye girmedi:} enerji artışı en çok 3,05$\times$
@@ -301,10 +300,9 @@ netns sonuçları ana bulguları değiştirmiyor:
 
 İki fark var:
 \begin{itemize}
-  \item \textbf{Darbeli saldırı, taban~1.} netns'te tabanın altında geçen süre ortalama \%61,0 (koşulara göre
-        \%31,7--85,8). Loopback'te \%84,6, benzetimde \%80,8. Fark en çok 5$\times$ sınırlı iki koşulda:
-        \%45,8 ve \%31,7 (benzetim $80{,}9 \pm 6{,}4$ ve $80{,}7 \pm 8{,}3$). Bu farkın nedeni belirlenmedi;
-        her koşul tek koşu olduğu için tekrarlı ölçüm gerekiyor \dogrulanot{nedeni incelenmeli}.
+  \item \textbf{Darbeli saldırı, taban~1.} Tek koşuluk ölçümde netns'te tabanın altında geçen süre ortalama
+        \%61,0 çıktı (koşulara göre \%31,7--85,8). Loopback'te \%84,6, benzetimde \%80,8 idi. Fark en çok
+        5$\times$ sınırlı iki koşuldaydı: \%45,8 ve \%31,7. Bu fark tekrarlı ölçümde kayboldu (aşağıda).
   \item \textbf{Enerji oranı.} netns'te 24 koşulun 19'unda benzetimden düşük çıktı (ortalama fark $-0{,}18$ kat;
         loopback'te $-0{,}04$). Oranın paydası aynı koşunun saldırısız evresidir. Bu evrenin enerjisi netns'te
         loopback'e göre ortalama \%3,8 yüksek, saldırı evresininki ise \%2,8 düşük çıktı. Farkın bir kısmı bu
@@ -315,3 +313,49 @@ netns sonuçları ana bulguları değiştirmiyor:
 24'te 11 (loopback'te 7). Sapmaların 9'u enerji oranında, 5'i tabanın altında geçen sürede, 2'si geç okumada.
 Ortalama mutlak fark: taban altı 5,9 puan, enerji oranı 0,21 kat, kayıp 0,3 puan, geç okuma 4,6 puan, dönüş
 3,7~s. Ağsız benzetim netns'te de eğilimleri doğru veriyor, ancak loopback'e göre daha az isabetli.
+
+\textbf{Darbeli saldırının tekrarlı ölçümü.} Taban~1'deki darbeli saldırı koşulları (sınır $\times$ histerezis)
+her iki modda 5 yeni seed'le (7101--7105) yeniden koşuldu; toplam 40 koşu. Stres senaryosunda 5$\times$ sınır
+hiç devreye girmediği için sınırlı ve sınırsız koşullar aynı seed'de aynı koşu olur. Ölçümde de öyle çıktı:
+iki modda da 20 çiftin 20'sinde taban altı süre, enerji oranı ve seçim değişikliği sayısı birebir aynıydı.
+Bu, aynı seed'le tekrarlanan bir koşunun aynı sonucu verdiğini, yani bu koşularda sonucun zamanlamaya değil
+kayıp dizisine bağlı olduğunu gösteriyor. Tablo~\ref{tab:tekrar} histerezisin iki durumunu veriyor.
+
+\begin{table}[t]
+\centering
+\caption{Darbeli saldırı, taban~1: 5 seed'in ortalaması $\pm$ standart sapma (benzetimde 20 seed).
+Sınırlı ve sınırsız koşullar aynı sonucu verdiği için birlikte gösterilmiştir.}
+\label{tab:tekrar}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Histerezis & & Taban altı \% & Enerji ($\times$) & Yalnızca geç \% \\
+\midrule
+\multirow{3}{*}{kapalı} & netns & $80{,}3 \pm 9{,}9$ & $1{,}80 \pm 0{,}14$ & $2{,}5 \pm 1{,}9$ \\
+ & loopback & $69{,}0 \pm 15{,}3$ & $1{,}57 \pm 0{,}07$ & $2{,}6 \pm 0{,}9$ \\
+ & benzetim & $80{,}9 \pm 6{,}4$ & $1{,}82 \pm 0{,}08$ & $1{,}9 \pm 1{,}5$ \\
+\midrule
+\multirow{3}{*}{açık} & netns & $81{,}8 \pm 9{,}4$ & $1{,}80 \pm 0{,}14$ & $2{,}3 \pm 2{,}1$ \\
+ & loopback & $75{,}0 \pm 18{,}1$ & $1{,}55 \pm 0{,}13$ & $2{,}8 \pm 1{,}4$ \\
+ & benzetim & $80{,}7 \pm 8{,}3$ & $1{,}82 \pm 0{,}09$ & $2{,}1 \pm 1{,}6$ \\
+\bottomrule
+\end{tabular}
+\\[2pt]\footnotesize\raggedright
+Kaybolan okuma bütün tekrarlarda \%0. Ham değerler: \texttt{results/downgrade\_repeat\_comparison.csv}.
+\end{table}
+
+Sonuçlar:
+\begin{itemize}
+  \item \textbf{netns'teki fark kayboldu.} Tekrarlarda taban altı süre ortalaması \%80--82, benzetimle aynı.
+        Koşu başına değerler \%70,0--94,2 arasında.
+  \item \textbf{İlk netns koşusundaki iki düşük değer (\%45,8 ve \%31,7) tekrarların aralığının dışında kalıyor.}
+        Bu iki koşuda aktarıcının gönderim gecikmesi 6,6 ve 12,2~ms idi; tekrarlarda en çok 5,2~ms. Aynı turda
+        gecikmesi 13,5~ms olan bir koşu ise normal bir değer verdi (\%80,8). Bu nedenle düşük değerler
+        zamanlamaya bağlanamıyor; o iki seed'in kayıp dizisinden de kaynaklanabilir. Hangisi olduğu, o seed'lerle
+        (7011, 7012) netns'te yeniden koşarak ayrılabilir; bu yapılmadı.
+  \item \textbf{Loopback tekrarlarında enerji oranı benzetimden düşük:} $1{,}55$--$1{,}57$, benzetim $1{,}82$.
+        Tek koşuluk ölçümde loopback'te 1,71--1,84 idi. Düşük oranlar, saldırısız evrede nominal seçimde
+        kalınmayan koşularda görülüyor (ör.\ seed 7104'te saldırısız evrenin \%78 ve \%58'i nominal seçimde;
+        enerji oranı 1,48 ve 1,37). netns tekrarlarında saldırısız evre her koşuda tamamen nominal seçimdeydi.
+        Oranın paydası saldırısız evre olduğu için bu fark paydadan geliyor olabilir.
+\end{itemize}

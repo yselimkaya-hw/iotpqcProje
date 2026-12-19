@@ -84,8 +84,8 @@ alındı.
 \begin{itemize}
   \item Gerçek ağ deneyinde her koşul her modda yalnızca bir kez koşuldu. Benzetimle karşılaştırma bu yüzden
         sınırlıdır. Benzetimden sapan karşılaştırmaların (loopback'te 7, netns'te 16) anlamlı olup olmadığı,
-        tekrarlı koşular olmadan söylenemez. netns'te darbeli saldırının taban~1'deki düşük etkisi bunların en
-        büyüğüdür ve nedeni belirlenmedi.
+        tekrarlı koşular olmadan söylenemez. Yalnızca darbeli saldırının taban~1 koşulları 5 seed'le tekrarlandı;
+        tek koşuda görülen netns farkı tekrarlarda kayboldu.
   \item Loopback modunda kayıp, gecikme ve hız sınırını aktarıcı program uyguluyor; netem kullanılmıyor.
         netns modunda bunları netem uyguluyor, ancak bu da tek bir bilgisayar içinde bir emülasyondur.
   \item Gerçek ağ deneyi, zamanı hızlandırmak için stres senaryosunda yapıldı. Bu senaryoda 5$\times$ enerji sınırı

@@ -296,7 +296,7 @@ Stres, taban 1, ≥ 64 KB'de çözümsüz koşullar: p ≥ %10'un hepsi (24); p 
 | 2. Analitik modelin doğruluğu | Tamam |
 | 3. Model tabanlı seçici sabit seçimlere göre ne kazandırıyor, sensörde çalıştırılabilir mi? | Tamam (bölüm 7). Karar ağacı olumsuz bulgu; model sensörde çalışıyor, süresi QEMU komut sayısından tahmin (gerçek kart yok) |
 | 4. RAM'in etkisi | Tamam: imzalama bölüm 1'de, doğrulama ve birleştirme bölüm 8'de. Stack QEMU'da ölçüldü; gerçek kart yok |
-| 5. Downgrade saldırısına karşı koruma | Tamam: ağsız ön benzetim (bölüm 9), gerçek ağ deneyi loopback ve netns modunda (bölüm 11). netns'te darbeli saldırının daha düşük etkisi açıklanmadı |
+| 5. Downgrade saldırısına karşı koruma | Tamam: ağsız ön benzetim (bölüm 9), gerçek ağ deneyi loopback ve netns modunda (bölüm 11). darbeli saldırı taban 1 için 5 seed'lik tekrar |
 
 ## 6. Şekiller ve üreten scriptler
 
@@ -645,9 +645,9 @@ Değerler netns / loopback / benzetim; histerezis ve sınırın dört bileşimi 
 - Protokol saldırıları loopback'le aynı sonuçlandı: 328 sahte ACK'in hepsi reddedildi (v1'de 68 sessiz kayıp);
   60 tekrarın hepsi "eski"; 141 sahte parça 2 tamponla etkisiz; 1 tamponla 117 sahte parça, saldırı boyunca
   okumaların %100'ünü kaybettirdi.
-- **Darbeli saldırı, taban 1, netns'te daha az etkili:** tabanın altında ortalama %61,0 (koşullara göre
+- **Darbeli saldırı, taban 1, netns'te daha az etkili göründü:** tabanın altında ortalama %61,0 (koşullara göre
   %31,7-85,8). En büyük fark 5× sınırlı iki koşulda: %45,8 ve %31,7 (benzetim 80,9 ± 6,4 ve 80,7 ± 8,3).
-  Nedeni belirlenmedi; tek koşu olduğu için tekrarlı ölçüm gerekiyor.
+  Tekrarlı ölçümde fark kayboldu (aşağıda).
 - **Enerji oranı netns'te sistematik olarak düşük:** 24 koşulun 19'unda benzetimin altında (ortalama
   −0,18×; loopback −0,04×). Oranın paydası saldırısız evre. netns/loopback oranı saldırısız evrenin enerjisinde
   ortalama 1,038, saldırı evresininkinde 0,972. Farkın bir kısmı paydadan geliyor.
@@ -656,3 +656,37 @@ Dayanak:
 - `results/downgrade_experiment_netns.csv`
 - `results/downgrade_vs_simulation_netns.csv`
 - ham koşular `results/downgrade_netns/<koşul>/ozet.json`
+
+### Darbeli saldırının tekrarlı ölçümü (taban 1, 5 seed, iki mod)
+
+Taban 1 darbeli saldırı koşulları (sınır × histerezis) netns ve loopback modunda 5 yeni seed'le (7101-7105)
+koşuldu; toplam 40 koşu (`--repeat`). 5× sınır stres senaryosunda devreye girmediği için sınırlı ve sınırsız
+koşul aynı seed'de aynı koşudur. **İki modda da 20 çiftin 20'si birebir aynı çıktı** (taban altı, enerji oranı,
+seçim değişikliği sayısı): aynı seed'le tekrarlanan koşu aynı sonucu veriyor; sonuç kayıp dizisine bağlı,
+zamanlamaya değil.
+
+Ortalama ± standart sapma (ölçümde 5 seed, benzetimde 20):
+
+| Histerezis | | Tabanın altında % | Enerji, saldırısız = 1 | Yalnızca geç % | Dönüş s |
+|---|---|---|---|---|---|
+| kapalı | netns | 80,3 ± 9,9 | 1,80 ± 0,14 | 2,5 ± 1,9 | 12,5 ± 12,4 |
+| kapalı | loopback | 69,0 ± 15,3 | 1,57 ± 0,07 | 2,6 ± 0,9 | 8,1 ± 7,3 |
+| kapalı | benzetim | 80,9 ± 6,4 | 1,82 ± 0,08 | 1,9 ± 1,5 | 13,4 ± 10,5 |
+| açık | netns | 81,8 ± 9,4 | 1,80 ± 0,14 | 2,3 ± 2,1 | 10,5 ± 9,1 |
+| açık | loopback | 75,0 ± 18,1 | 1,55 ± 0,13 | 2,8 ± 1,4 | 25,3 ± 15,2 |
+| açık | benzetim | 80,7 ± 8,3 | 1,82 ± 0,09 | 2,1 ± 1,6 | 14,7 ± 11,2 |
+
+Kaybolan okuma bütün tekrarlarda %0.
+
+- **netns'teki fark kayboldu:** tekrarlarda ortalama %80-82, benzetimle aynı; koşu başına %70,0-94,2.
+- **İlk netns koşusundaki %45,8 ve %31,7 tekrarların aralığının dışında.** Bu iki koşuda aktarıcının gönderim
+  gecikmesi 6,6 ve 12,2 ms; tekrarlarda en çok 5,2 ms. Ama aynı turda 13,5 ms gecikmeli bir koşu normal sonuç
+  verdi (%80,8). Düşük değerler zamanlamaya bağlanamıyor; o seed'lerin (7011, 7012) kayıp dizisinden de
+  gelebilir. Ayırmak için o seed'lerle netns'te yeniden koşmak gerekir (yapılmadı).
+- **Loopback tekrarlarında enerji oranı benzetimden düşük** (1,55-1,57; benzetim 1,82; tek koşuda 1,71-1,84).
+  Düşük oranlar saldırısız evrede nominal seçimde kalınmayan koşularda (seed 7104: saldırısız evrenin %78 ve
+  %58'i nominalde; oran 1,48 ve 1,37). netns tekrarlarında saldırısız evre her koşuda tamamen nominaldeydi.
+  Fark oranın paydasından geliyor olabilir.
+
+Dayanak: `results/downgrade_repeat_netns.csv`, `results/downgrade_repeat_loopback.csv`,
+`results/downgrade_repeat_comparison.csv`; ham koşular `results/downgrade_<mod>_tekrar/`.
