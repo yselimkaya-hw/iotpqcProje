@@ -10,6 +10,7 @@ Pandoc'un varsayılan şablonundan başlar ve yalnızca şunları değiştirir:
   - başlıklar siyah ve aynı yazı tipinde; stil adları Word'ün yerleşik "Heading 1/2/3" stilleridir
     (Türkçe Word bunları "Başlık 1/2/3" olarak gösterir)
   - Word açılışta alanları günceller (içindekiler dolsun diye)
+  - tablo hücreleri için "Table Text" stili: 10 pt, tek satır aralığı (docx_filter.lua hücrelere verir)
 Bölümün kendi şablonu report/sablon.docx olarak konursa build_docx.sh onu kullanır, bu script çalışmaz.
 """
 
@@ -21,6 +22,7 @@ from pathlib import Path
 
 FONT = "Times New Roman"
 SIZE_HALF_PT = 24          # 12 pt (Word yarım punto ile yazar)
+TABLE_HALF_PT = 20         # tablo hücreleri 10 pt
 LINE_240THS = 360          # 1,5 satır: 240 = tek satır
 MARGIN_TWIPS = 1418        # 2,5 cm (1 cm = 567 twip)
 A4_TWIPS = (11906, 16838)
@@ -40,7 +42,12 @@ def restyle(styles: str) -> str:
     styles = re.sub(r"<w:rFonts [^>]*/>", fonts, styles)
     styles = re.sub(r'<w:color w:val="[0-9A-Fa-f]{6}"[^>]*/>', "", styles)
     styles = re.sub(r'(<w:spacing [^>]*?)\s+w:line="\d+"\s+w:lineRule="\w+"', r"\1", styles)
-    return styles
+    # Tablo hücre metni: 10 pt, tek satır aralığı, paragraf boşluğu yok
+    table_text = ('<w:style w:type="paragraph" w:customStyle="1" w:styleId="TableText">'
+                  '<w:name w:val="Table Text"/><w:basedOn w:val="Normal"/><w:qFormat/>'
+                  '<w:pPr><w:spacing w:before="20" w:after="20" w:line="240" w:lineRule="auto"/></w:pPr>'
+                  f'<w:rPr><w:sz w:val="{TABLE_HALF_PT}"/><w:szCs w:val="{TABLE_HALF_PT}"/></w:rPr></w:style>')
+    return styles.replace("</w:styles>", table_text + "</w:styles>")
 
 
 def resize_page(document: str) -> str:

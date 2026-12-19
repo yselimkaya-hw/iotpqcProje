@@ -99,6 +99,32 @@ def add_caption_lists(doc) -> None:
     print("liste girdileri: " + ", ".join(f"{k} {v}" for k, v in counts.items()))
 
 
+TABLE_MATH_PT = 10     # tablo hücrelerinin yazı boyutu (scripts/docx_reference.py: Table Text)
+
+
+def shrink_table_math(doc) -> int:
+    """Tablo hücrelerindeki formülleri hücre metniyle aynı boyuta (10 pt) indirir.
+
+    Word, formülü bulunduğu paragrafın boyutunda yazar; LibreOffice ise Word formülünü içe alırken
+    Math nesnesine kendi varsayılanını (12 pt) verir. Tablolarda bu, formüllü hücreleri büyütüp
+    sütunlara sığmamalarına yol açıyordu.
+    """
+    objects = doc.getEmbeddedObjects()
+    changed = 0
+    for name in objects.getElementNames():
+        obj = objects.getByName(name)
+        try:
+            in_table = obj.getAnchor().TextTable is not None
+        except Exception:
+            in_table = False
+        model = obj.Model                       # formülün kendisi (EmbeddedObject değil)
+        if in_table and model is not None and model.supportsService("com.sun.star.formula.FormulaProperties"):
+            model.BaseFontHeight = TABLE_MATH_PT
+            obj.ExtendedControlOverEmbeddedObject.update()   # nesnenin boyutu ve görüntüsü yenilensin
+            changed += 1
+    return changed
+
+
 def main() -> None:
     if len(sys.argv) != 4:
         raise SystemExit(__doc__)
@@ -107,6 +133,8 @@ def main() -> None:
     try:
         doc = desktop.loadComponentFromURL(docx.as_uri(), "_blank", 0, (prop("Hidden", True),))
         add_caption_lists(doc)
+        print(f"tablolarda {shrink_table_math(doc)} formül {TABLE_MATH_PT} pt yapıldı")
+        doc.reformat()                 # satır yükseklikleri küçülen formüllere göre yeniden hesaplansın
         indexes = doc.getDocumentIndexes()
         for _ in range(2):
             for i in range(indexes.getCount()):
