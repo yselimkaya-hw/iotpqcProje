@@ -1,1 +1,83 @@
-% (yazılacak)
+% İlgili çalışmalar. BİLEREK İSKELET: makale adı ya da yazar yazılmadı. Her [KAYNAK: ...] yerine yazar
+% kaynağı ekleyecek ve cümleleri kaynağın gerçekte söylediğine göre düzeltecek.
+\section{İlgili Çalışmalar}
+\label{sec:ilgili}
+
+\textit{(Taslak notu: bu bölümün yalnızca yapısı kuruldu. Köşeli parantezli yer tutucular kaynakla
+doldurulmalı; her paragrafın son cümlesi, bu çalışmanın o gruptan farkını özetler.)}
+
+\subsection{PQC imzalarının gömülü cihazlardaki performansı}
+
+\begin{itemize}
+  \item NIST PQC imzalarının Cortex-M4 sınıfı mikrodenetleyicilerde imzalama ve doğrulama süreleri, stack
+        kullanımları ve kod boyutları ölçülmüştür \cite{pqm4} \kaynak{pqm4 ile ilgili makale}
+        \kaynak{Cortex-M4'te ML-DSA / Dilithium optimizasyonları} \kaynak{Cortex-M4'te Falcon uygulamaları}.
+  \item Düşük bellekli (stack'i küçültülmüş) uygulamalar, süre karşılığında RAM'i azaltır
+        \kaynak{düşük bellekli ML-DSA uygulamaları}.
+  \item SLH-DSA (SPHINCS+) gibi hash tabanlı imzaların mikrodenetleyicilerdeki maliyeti
+        \kaynak{SPHINCS+ / SLH-DSA gömülü değerlendirme}.
+  \item PQC'nin IoT protokollerine (DTLS, TLS, CoAP/OSCORE, EDHOC vb.) eklenmesinin el sıkışma süresine ve
+        enerjiye etkisi \kaynak{PQC TLS/DTLS IoT ölçümleri} \kaynak{PQC ve EDHOC / OSCORE}.
+\end{itemize}
+
+\textit{Fark:} Bu çalışmalar çoğunlukla algoritmanın kendisini ya da el sıkışmayı ölçer; bağlantı kaybı ve
+parçalama altındaki uçtan uca maliyeti, özellikle tüm mesajın yeniden gönderildiği durumu, ayrıca ele
+almaz \kaynak{bu iddiayı destekleyen ya da çürüten kaynak}. Bu iddia kaynak taramasından sonra yeniden
+değerlendirilmeli \dogrula.
+
+\subsection{Kısıtlı bağlantılarda parçalama ve yeniden gönderim}
+
+\begin{itemize}
+  \item 6LoWPAN parçalaması ve başlık sıkıştırması \cite{rfc4944}; kaybolan parçanın tüm datagramı
+        geçersiz kılması.
+  \item Parça bazında kurtarma ve seçici yeniden gönderim önerileri \kaynak{6LoWPAN fragment recovery / seçici
+        tekrar} \kaynak{LPWAN'da SCHC parçalama ve ACK modları}.
+  \item Uygulama katmanında blok aktarımı ve onaylı mesajlar \cite{rfc7252} \kaynak{CoAP blok aktarımı, RFC 7959}.
+  \item Parça sayısının ve kayıp oranının teslim olasılığına analitik etkisi, büyük sertifika ya da anahtar
+        aktarımı bağlamında \kaynak{parçalama altında teslim olasılığı modelleri}.
+\end{itemize}
+
+\textit{Fark:} Bu çalışma parça bazında kurtarmayı bilerek kullanmaz: klasik 6LoWPAN davranışını, yani en kötü
+durumu modeller. Parça bazında tekrarın kazancı gelecek çalışma olarak bırakılmıştır
+(Bölüm~\ref{sec:sinirliliklar}).
+
+\subsection{Kuyruk modelleri ve gönderen tarafı gecikme}
+
+\begin{itemize}
+  \item Ağır trafik yaklaşımı \cite{kingman1961} ve düzenli gelişler için düzeltme \cite{klb1976}.
+  \item Kablosuz sensör ağlarında servis süresi yeniden gönderimlerle uzayan kuyruk modelleri
+        \kaynak{WSN'de ARQ altında kuyruk modelleri}.
+\end{itemize}
+
+\subsection{Uyarlamalı kriptografik parametre seçimi}
+
+\begin{itemize}
+  \item Enerji ya da ağ koşuluna göre şifreleme / imza parametrelerini değiştiren uyarlamalı güvenlik
+        yaklaşımları \kaynak{adaptive security IoT}.
+  \item PQC algoritma seçiminin cihaz kısıtlarına göre yapılması \kaynak{PQC algoritma seçimi, IoT}.
+  \item Ağ koşuluna göre paket boyutu ya da toplama (aggregation) miktarını ayarlayan yöntemler
+        \kaynak{uyarlamalı paket boyutu / batching, WSN}.
+  \item Bu tür kararların küçük makine öğrenmesi modelleriyle (karar ağacı vb.) cihaza taşınması
+        \kaynak{TinyML ile ağ parametresi seçimi}.
+\end{itemize}
+
+\textit{Fark:} Burada seçim, ölçümle doğrulanmış bir analitik modelden ve açık kısıtlardan (güvenlik tabanı, RAM,
+kararlılık, başarı, deadline) türetilir. Öğrenilmiş bir modelin bu seçimin yerini tutmadığı ayrıca gösterilir.
+
+\subsection{Downgrade saldırıları ve savunmaları}
+
+\begin{itemize}
+  \item Protokol müzakeresinde daha zayıf bir sürüme ya da algoritmaya indirme saldırıları
+        \kaynak{TLS downgrade saldırıları} ve bunlara karşı müzakerenin bütünlüğünü koruyan önlemler
+        \kaynak{downgrade koruması, TLS 1.3}.
+  \item Hibrit ve geçiş dönemi PQC dağıtımlarında algoritma çevikliği (crypto-agility) ve bunun yarattığı
+        indirme riski \kaynak{crypto-agility ve downgrade}.
+  \item Kablosuz ağlarda seçici sıkıştırma (jamming) ve paket düşürme saldırıları
+        \kaynak{seçici jamming, 802.15.4}.
+  \item Kimliği doğrulanmamış ACK'lerin ve tekrar (replay) saldırılarının sensör ağlarına etkisi
+        \kaynak{sahte ACK / replay saldırıları, WSN}.
+\end{itemize}
+
+\textit{Fark:} Bu çalışmadaki saldırgan bir müzakere mesajını değiştirmez. Seçicinin girdisi olan kayıp
+oranını değiştirerek, sensörü \emph{kendi kurallarıyla} zayıf bir seçime iter. Savunma da bu nedenle
+müzakereden değil, seçicinin kısıtlarından (güvenlik tabanı) ve alıcı tarafı politikasından gelir.
