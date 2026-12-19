@@ -26,15 +26,15 @@ sys.path.insert(0, str(ROOT))
 import yaml  # noqa: E402
 
 from src import device, experiment, selector  # noqa: E402
+from src.protocol_v2 import hmac_extra_uj  # noqa: E402
 
 SEC = yaml.safe_load((ROOT / "configs" / "demo.yaml").read_text())["security"]
 
 
 def extra_per_message_uj(dev: device.Device, cycle_scale: float) -> tuple[float, float]:
-    """(radyo, işlemci) eki, teslim edilen mesaj başına, µJ."""
-    radio = SEC["hmac_tag_bytes"] * dev.rx_byte_uj
-    cpu = SEC["hmac_blocks"] * SEC["sha256_block_cycles"] * cycle_scale * dev.cycle_uj
-    return radio, cpu
+    """(radyo, işlemci) eki, teslim edilen mesaj başına, µJ. Demo sensörü de aynısını kullanır."""
+    radio, cpu = hmac_extra_uj(dev, SEC)
+    return radio, cpu * cycle_scale
 
 
 def main() -> None:

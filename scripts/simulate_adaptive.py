@@ -28,7 +28,7 @@ import yaml  # noqa: E402
 
 from src import device, experiment, selector  # noqa: E402
 from src.adaptive import (Adapter, Hysteresis, LossEstimator, RttEstimator,  # noqa: E402
-                          attempt_limited)
+                          attempt_limited, round_condition)
 from src.model import analytic  # noqa: E402
 from src.plotting import ALGORITHM_COLOR, INK, MUTED, WIDTH, plt, save  # noqa: E402
 from src.selector import Condition  # noqa: E402
@@ -83,15 +83,10 @@ def nominal_energy_uj(floor: int) -> float:
     return best.objective("enerji")
 
 
-def rounded(loss_pct: float, delay_ms: float) -> tuple[float, int]:
-    """Koşulu yuvarlar: kayıp 0,25 puan, gecikme 10 ms. Tahmin zaten bundan hassas değil."""
-    return min(100.0, round(4 * loss_pct) / 4), 10 * round(delay_ms / 10)
-
-
 def evaluate(loss_pct: float, delay_ms: float):
     """Yuvarlanmış koşulun adayları. Sensör de aynısını yapar: yuvarlanmış tahmin değişmedikçe
     seçimi yeniden hesaplamaz (simulate'teki 'recomputations' sayacı)."""
-    return options(*rounded(loss_pct, delay_ms))
+    return options(*round_condition(loss_pct, delay_ms))
 
 
 def link(attack: dict, now_s: float) -> tuple[float, float]:
@@ -129,8 +124,8 @@ def simulate(attack: dict, policy, seed: int) -> tuple[dict, list[dict]]:
         if adaptive:
             seen = (0.0 if estimate is None else estimate,
                     CFG["delay_ms"] if rtt.delay is None else rtt.delay)
-            recomputations += rounded(*seen) != last_key
-            last_key = rounded(*seen)
+            recomputations += round_condition(*seen) != last_key
+            last_key = round_condition(*seen)
             c = chooser.decide(*seen)
         else:
             c = fixed

@@ -15,6 +15,12 @@ from src.model import analytic
 from src.selector import Candidate, Condition, Settings, model_inputs
 
 
+def round_condition(loss_pct: float, delay_ms: float) -> tuple[float, int]:
+    """Tahmini yuvarlar: kayıp 0,25 puan, gecikme 10 ms. Tahmin zaten bundan hassas değil; yuvarlanmış
+    koşul değişmedikçe seçim yeniden hesaplanmaz."""
+    return min(100.0, round(4 * loss_pct) / 4), 10 * round(delay_ms / 10)
+
+
 class LossEstimator:
     """Son denemelerin sonucundan tek yön kaybı p'yi tahmin eder (en büyük olabilirlik).
 
@@ -117,6 +123,7 @@ class Adapter:
         if energy_cap_uj is not None and limited is None:
             raise ValueError("enerji sınırı için attempt_limited() gerekir")
         self.max_attempts: int | None = None
+        self.fallback = False
         self.current: Candidate | None = None
         self.pending, self.agreed, self.since_change = None, 0, 0
         self.changes = 0
@@ -130,20 +137,23 @@ class Adapter:
                   delay_ms: float) -> tuple[Candidate, int | None]:
         """Uygun seçenek yokken: (aday, deneme sınırı).
 
-        Sınır yoksa: başarısı en yüksek aday, K deneme (eşitlikte düşük rho).
+        Her iki durumda da önce kuyruğu kararlı (rho < 1) olanlar tercih edilir: kararsız bir seçimde
+        gönderen takvimin gerisine düşer ve okumaların neredeyse hepsi geç kalır (canlı demoda görüldü:
+        T_s = 0,1 s'de B = 5). rho, K deneme için hesaplanmıştır; K' < K iken gerçek yük daha küçüktür.
+        Sınır yoksa: sonra başarısı en yüksek aday, K deneme (eşitlikte düşük rho).
         Sınır varsa: enerjisi sınırı aşmayan (aday, K') çiftlerinden başarısı en yüksek olan
         (eşitlikte ucuz olan). Hiçbiri sınırın altında değilse en ucuz aday ve tek deneme:
         sensör susmaz, böylece kayıp tahmini güncellenmeye devam eder.
         """
         if self.energy_cap_uj is None:
-            return max(options, key=lambda c: (round(c.success_rate, 6), -c.rho)), None
+            return max(options, key=lambda c: (c.rho < 1, round(c.success_rate, 6), -c.rho)), None
         best, best_key = None, None
         for c in options:
             for k in range(1, self.settings.link["max_attempts"] + 1):
                 energy, success = self.limited(c, loss_pct, delay_ms, k)
-                if energy <= self.energy_cap_uj and (best_key is None
-                                                     or (round(success, 6), -energy) > best_key):
-                    best, best_key = (c, k), (round(success, 6), -energy)
+                key = (c.rho < 1, round(success, 6), -energy)
+                if energy <= self.energy_cap_uj and (best_key is None or key > best_key):
+                    best, best_key = (c, k), key
         if best is None:
             best = (min(options, key=lambda c: self.limited(c, loss_pct, delay_ms, 1)[0]), 1)
         return best
@@ -161,6 +171,7 @@ class Adapter:
         self.max_attempts = None
         options = self._allowed(self.evaluate(loss_pct, delay_ms))
         feasible = [c for c in options if not c.violations(self.settings, self.floor, self.ram_kb)]
+        self.fallback = not feasible           # canlı ekran ve kayıtlar için
         if not feasible:
             choice, self.max_attempts = self._fallback(options, loss_pct, delay_ms)
             return self._switch(choice)

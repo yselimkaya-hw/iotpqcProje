@@ -488,11 +488,11 @@ Saldırı penceresinde, histerezisli politika. Enerji artışı = aynı politika
 | 2 | sürekli (%6) | 2× | 1,96× | %25,6 | %61,6 |
 | | | 5× | 3,52× | %15,3 | %19,6 |
 | | | 10× | 5,66× | %13,4 | %13,7 |
-| | | yok | 12,17× | %11,3 | %11,6 |
+| | | yok | 12,13× | %11,3 | %11,6 |
 | 2 | darbeli | 2× | 1,87× | %10,5 | %42,3 |
 | | | 5× | 3,54× | %7,1 | %7,9 |
 | | | 10× | 4,67× | %6,5 | %6,8 |
-| | | yok | 5,07× | %6,5 | %6,8 |
+| | | yok | 5,06× | %6,4 | %6,8 |
 | 2 | hedefli | 2× | 2,58× | %0,9 | %15,2 |
 | | | 5× | 3,73× | %0,8 | %1,2 |
 | | | 10× | 4,39× | %0,7 | %1,1 |
@@ -507,7 +507,9 @@ Saldırı penceresinde, histerezisli politika. Enerji artışı = aynı politika
   geç ya da kayıp okuma sürekli saldırıda %62'ye çıkıyor. Bu yüzden 5× makul bir orta nokta görünüyor.
 - Gerçekleşen enerji sınırın biraz üstünde kalabilir (taban 2, hedefli, 2×: 2,58×): sınır, *tahmin edilen* koşulda
   beklenen enerjiye uygulanır; tahmin gecikmesi ve uygun seçeneğin olduğu anlar sınırın dışındadır.
-- Sınırsız politikaların sayıları önceki ön benzetimle birebir aynı (aynı seed'ler).
+- Yedek seçimde önce kuyruğu kararlı (ρ < 1) adaylar tercih edilir (canlı demoda bulundu: T_s = 0,1 s'de
+  kararsız B = 5 seçimi okumaların %87'sini geç bıraktı). Bu kural ön benzetimde yalnızca sınırsız taban 2
+  satırlarını %0,5'ten az değiştirdi.
 
 Dayanak: `fig7_energy_cap.pdf`, `results/adaptive_energy_cap.csv`, `results/adaptive_simulation.csv`,
 `configs/adaptive.yaml` (`energy_cap_multiples`), `src/adaptive.py` (`Adapter._fallback`).

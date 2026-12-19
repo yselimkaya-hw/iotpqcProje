@@ -301,6 +301,24 @@ doğrulanması için geçerlidir; seçici ve yeni ölçümler f = 50 ve 98 kulla
 | `results/falcon_variants.csv` | Sabit ve değişken uzunluklu Falcon: parça, başarı, enerji |
 | `results/selection.csv`, `results/no_option.csv` | Bütün seçimler; uygun seçenek olmayan koşullar ve sebepleri |
 
+## 9. Canlı demo: uyarlamalı seçici ve downgrade (loopback modu, sudo gerekmez)
+
+Sensör her mesajdan önce (algoritma, B) seçer (`src/adaptive.py`); ağ geçidi tabanı, tazeliği ve imzayı
+kontrol eder; saldırgan kaybı artırır. Protokol v2'dir (`src/protocol_v2.py`: HMAC'li ACK, tazelik, çok
+tamponlu birleştirici); ölçümlerdeki v1 değişmez. Loopback modunda kayıp, gecikme (50 ms) ve hız sınırını
+(250 kbit/s) aktarıcı (`src/relay.py`) uygular. Ayarlar `configs/demo.yaml`, kayıtlar `results/demo/<zaman>/`.
+
+```bash
+.venv/bin/python scripts/demo.py                 # taban 1: saldırıda Falcon'a (kategori 1) iner
+.venv/bin/python scripts/demo.py --floor 2       # taban 2: iniş yok, enerji sınırlı yedek seçim
+.venv/bin/python scripts/demo.py --attack elle   # saldırıyı tuşla aç/kapa (0 yok, 1 sürekli, 2 darbeli, 3 hedefli)
+.venv/bin/python scripts/demo.py --attack hedefli --cap yok --hysteresis off --no-screen
+```
+
+Zaman hızlandırılmıştır (stres senaryosu, T_s = 0,1 s, deadline 2 s). Bir koşu 300 s: 60 s saldırısız, 120 s
+saldırı (%3 kayıp), 120 s dönüş. Ekran için terminal en az 100 x 32 olmalı. Bitince `ozet.json` yazılır:
+tabanın altında gönderilen okuma oranı, enerji artışı, kaybolan ve geç okumalar, dönüş süresi.
+
 ## Testler (sudo gerekmez)
 
 ```bash

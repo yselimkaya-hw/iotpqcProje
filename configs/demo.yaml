@@ -11,3 +11,25 @@ security:
   # Tazelik: mesaj ID'si zaten imzalanan veride (protocol.signed_data). Ağ geçidi, sensör başına son
   # kabul edilen ID'den büyük olmayanı uygulamaya iletmez. Ek byte yoktur.
   freshness_extra_bytes: 0
+
+# Canlı demo ve etkileşimsiz downgrade deneyi (scripts/demo.py, scripts/downgrade_experiment.py).
+# Zaman hızlandırılmıştır: stres senaryosu, T_s = 0,1 s, deadline 2 s (configs/scenarios.yaml).
+demo:
+  seed: 6001
+  scenario: stres
+  delay_ms: 50                # tek yön gecikme (aktarıcı ya da netem uygular)
+  fragment_bytes: 98
+  ram_kb: 64
+  floor: 1                    # sensörün güvenlik tabanı; ağ geçidi de aynısını uygular
+  energy_cap_multiple: 5      # uygun seçenek kalmayınca; null = sınırsız
+  hysteresis: {min_gain_pct: 10, confirm: 3, dwell_messages: 10}   # configs/adaptive.yaml ile aynı
+  estimator: {window_attempts: 60, rtt_gain: 0.125}
+  base_loss_pct: 0.5          # saldırı dışında, iki yönde. %1 değil: stres/D=50'de geçiş noktası %1,5;
+                              # %1'de tahmin gürültüsü saldırısız da Falcon'a geçirebiliyor
+  attacks:                    # loss_pct: saldırı açıkken iki yönde kayıp
+    surekli: {loss_pct: 3}
+    darbeli: {loss_pct: 3, period_s: 10}
+    hedefli: {kill_attempt: 0.5}     # her denemede bu olasılıkla TEK parça düşürülür
+  timeline_s: {normal: 60, attack: 120, recovery: 120}   # saldırısız / saldırı / dönüş
+  reassembly_buffers: 2
+  ports: {relay: 47001, gateway: 47002, control: 47003}  # loopback modu; her koşu kendi kaydırmasını ekler
