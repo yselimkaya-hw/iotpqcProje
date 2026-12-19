@@ -429,6 +429,9 @@ sayısı cycle değildir: Cortex-M4'te CPI 1-2 aralığı varsayıldı (ölçül
   Ön benzetimde (bölüm 9) bu, saldırısız durumda kararların %15'inde, saldırı altında %28-46'sında oluyor.
   Saldırısız durumda ve 4 x 2500 örnekle mesaj başına ortalama ek yük yaklaşık 0,22-0,44 M cycle: bir ML-DSA-44
   imzalamasının %6-11'i (mesaj başına bir imzalama yapılıyor). Yuvarlama kabalaştırılırsa yük azalır; denenmedi.
+- **Gelecek çalışma:** deadline Monte Carlo'su cihazdaki maliyetin neredeyse tamamı. Yerine önceden hesaplanmış bir
+  tablo (koşul ızgarası için "deadline tutuyor mu" bitleri) ya da kapalı form bir yaklaşım (ör. kuyruk beklemesi
+  için bir üst sınır) kullanılabilir. Şimdilik çözülmedi.
 
 Dayanak: `results/onboard_model.csv`, `results/onboard_agreement.csv`, `configs/onboard.yaml`,
 `scripts/onboard_model.py`, `firmware/selector/model.c`, `firmware/bench/onboard.c`.
