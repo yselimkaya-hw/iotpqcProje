@@ -348,11 +348,15 @@ Sonuçlar:
 \begin{itemize}
   \item \textbf{netns'teki fark kayboldu.} Tekrarlarda taban altı süre ortalaması \%80--82, benzetimle aynı.
         Koşu başına değerler \%70,0--94,2 arasında.
-  \item \textbf{İlk netns koşusundaki iki düşük değer (\%45,8 ve \%31,7) tekrarların aralığının dışında kalıyor.}
-        Bu iki koşuda aktarıcının gönderim gecikmesi 6,6 ve 12,2~ms idi; tekrarlarda en çok 5,2~ms. Aynı turda
-        gecikmesi 13,5~ms olan bir koşu ise normal bir değer verdi (\%80,8). Bu nedenle düşük değerler
-        zamanlamaya bağlanamıyor; o iki seed'in kayıp dizisinden de kaynaklanabilir. Hangisi olduğu, o seed'lerle
-        (7011, 7012) netns'te yeniden koşarak ayrılabilir; bu yapılmadı.
+  \item \textbf{İlk netns koşusundaki iki düşük değer (\%45,8 ve \%31,7) o seed'lerin kayıp dizisinden
+        kaynaklanıyor, zamanlamadan değil.} Bu iki değer tekrarların aralığının dışında kalıyordu ve o
+        koşularda aktarıcının gönderim gecikmesi yüksekti (6,6 ve 12,2~ms; tekrarlarda en çok 5,2~ms). Ayırmak
+        için iki koşul aynı seed'lerle (7011, 7012) netns'te ikişer kez yeniden koşuldu. Dört koşunun dördü de
+        ilk koşuyla birebir aynı çıktı: taban altı \%45,83 ve \%31,67, enerji oranı 1,51 ve 1,46, seçim
+        değişikliği 4 ve 6, geç okuma \%0,92 ve \%1,42. Aktarıcı gecikmesi bu kez yalnızca 3,7--4,2~ms idi.
+        Gecikme düştüğü hâlde sonuç değişmediği için düşük değerleri, netem'in o seed'lerle ürettiği kayıp
+        dizisi belirliyor. Yani bunlar aynı dağılımdan gelen uç örneklerdir; ilk tek koşuluk tablodaki
+        \%61,0 ortalaması da bu iki uç değer yüzünden düşük çıktı.
   \item \textbf{Loopback tekrarlarında enerji oranı benzetimden düşük çıktı} ($1{,}55$--$1{,}57$, benzetim $1{,}82$),
         \textbf{ve bu farkın büyük kısmı paydadan geliyor.} Ölçümde oranın paydası aynı koşunun saldırısız
         evresidir; benzetimde saldırısız bir koşunun aynı penceresi. Loopback tekrarlarında saldırısız evrenin

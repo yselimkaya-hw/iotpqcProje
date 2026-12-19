@@ -679,10 +679,12 @@ Ortalama ± standart sapma (ölçümde 5 seed, benzetimde 20):
 Kaybolan okuma bütün tekrarlarda %0.
 
 - **netns'teki fark kayboldu:** tekrarlarda ortalama %80-82, benzetimle aynı; koşu başına %70,0-94,2.
-- **İlk netns koşusundaki %45,8 ve %31,7 tekrarların aralığının dışında.** Bu iki koşuda aktarıcının gönderim
-  gecikmesi 6,6 ve 12,2 ms; tekrarlarda en çok 5,2 ms. Ama aynı turda 13,5 ms gecikmeli bir koşu normal sonuç
-  verdi (%80,8). Düşük değerler zamanlamaya bağlanamıyor; o seed'lerin (7011, 7012) kayıp dizisinden de
-  gelebilir. Ayırmak için o seed'lerle netns'te yeniden koşmak gerekir (yapılmadı).
+- **İlk netns koşusundaki %45,8 ve %31,7 kayıp dizisinden geliyor, zamanlamadan değil.** İki koşul aynı
+  seed'lerle (7011, 7012) netns'te ikişer kez yeniden koşuldu (`--rerun`). Dört koşunun dördü ilk koşuyla
+  birebir aynı: taban altı %45,83 / %31,67, enerji 1,51 / 1,46×, seçim değişikliği 4 / 6, geç %0,92 / %1,42.
+  Aktarıcı gecikmesi ilk koşuda 6,6 / 12,2 ms, yeniden koşuda 3,7-4,2 ms. Gecikme düşünce sonuç değişmedi:
+  düşük değerleri o seed'lerin netem kayıp dizisi belirliyor (uç örnekler). Dayanak:
+  `results/downgrade_rerun_netns.csv`.
 - **Loopback tekrarlarında enerji oranı benzetimden düşük** (1,55-1,57; benzetim 1,82; tek koşuda 1,71-1,84);
   **farkın büyük kısmı paydadan geliyor.** Okuma başına enerji (mJ):
 
@@ -698,4 +700,5 @@ Kaybolan okuma bütün tekrarlarda %0.
   Sütunlar `results/downgrade_repeat_comparison.csv` içinde (`energy_*`, `energy_ratio_ortak_payda_*`).
 
 Dayanak: `results/downgrade_repeat_netns.csv`, `results/downgrade_repeat_loopback.csv`,
-`results/downgrade_repeat_comparison.csv`; ham koşular `results/downgrade_<mod>_tekrar/`.
+`results/downgrade_repeat_comparison.csv`, `results/downgrade_rerun_netns.csv`; ham koşular
+`results/downgrade_<mod>_tekrar/`, `results/downgrade_netns_yeniden/`.
