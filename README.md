@@ -259,7 +259,7 @@ doğrulanması için geçerlidir; seçici ve yeni ölçümler f = 50 ve 98 kulla
 # Araştırma sorusu 3: sabit seçimler ve kural; karar ağacı (firmware/selector/tree_data.h'yi de yazar)
 .venv/bin/python scripts/compare_baselines.py
 .venv/bin/python scripts/train_tree.py
-# Araştırma sorusu 5, ağsız ön benzetim (tasarım: docs/demo_downgrade_plan.md)
+# Araştırma sorusu 5, ağsız ön benzetim ve enerji üst sınırı (tasarım: docs/demo_downgrade_plan.md, ~3 dk)
 .venv/bin/python scripts/simulate_adaptive.py
 # Makale şekilleri (yukarıdakiler tr ve en için çalıştıktan sonra)
 .venv/bin/python scripts/paper_figures.py

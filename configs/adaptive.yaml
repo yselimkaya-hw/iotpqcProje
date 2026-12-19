@@ -25,3 +25,7 @@ attacks:
   surekli: {loss_pct: 6}
   darbeli: {loss_pct: 6, period_s: 60}
   hedefli: {kill_attempt: 0.5}
+
+# Uygun seçenek kalmayınca okuma başına enerji üst sınırı: saldırısız koşuldaki (base_loss_pct,
+# delay_ms) optimum enerjinin bu katları. Sınırlı politikalar ayrıca benzetilir; sınırsızlar değişmez.
+energy_cap_multiples: [2, 5, 10]

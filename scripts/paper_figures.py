@@ -28,7 +28,8 @@ COPIES = {"fig1_crossover_map": "crossover_map", "fig2a_validation_success": "su
           "fig2b_validation_latency": "latency_scatter", "fig2c_validation_queue": "queue_runs_long",
           "fig2d_validation_stability": "queue_grid",
           "fig3_stability": "stability_endustriyel", "fig5_repeat_distribution": "repeat_outlier",
-          "figS1_falcon_variants": "falcon_variants", "figS2_crossover_all": "crossover_all"}
+          "figS1_falcon_variants": "falcon_variants", "figS2_crossover_all": "crossover_all",
+          "fig7_energy_cap": "adaptive_energy_cap"}
 
 # Enerji şeklinin koşulu: endüstriyel senaryo, taban 1, 64 KB (geçiş haritasıyla aynı)
 SCENARIO, DELAY, FRAGMENT, FLOOR, RAM_KB, BAR_LOSS = "endustriyel", 50, 98, 1, 64, 2

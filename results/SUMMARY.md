@@ -300,6 +300,7 @@ Stres, taban 1, ≥ 64 KB'de çözümsüz koşullar: p ≥ %10'un hepsi (24); p 
 | `figS1_falcon_variants.pdf` | Ek: sabit ve değişken Falcon | `compare_falcon.py` |
 | `figS2_crossover_all.pdf` | Ek: geçiş haritası, bütün senaryolar | `select_report.py` |
 | `fig6_tree.pdf` | Taban 1 için karar ağacı | `train_tree.py` |
+| `fig7_energy_cap.pdf` | Downgrade: enerji sınırı ↔ kaybolan okuma | `simulate_adaptive.py` |
 
 Scriptler `--lang tr` ve `--lang en` ile çalıştırıldıktan sonra `scripts/paper_figures.py` şekilleri toplar.
 
@@ -405,3 +406,44 @@ QEMU `mps2-an386` (Cortex-M4), pqm4 uygulamaları, 50 imza. Süre ölçülmedi: 
   için ayrı birleştirme tamponu ister; büyük imzalar (ML-DSA) burada daha pahalıdır.
 
 Dayanak: `results/firmware_memory.csv`, `results/firmware_receiver.csv`, `firmware/README.md`.
+
+## 9. Downgrade: uygun seçenek kalmayınca enerji üst sınırı (araştırma sorusu 5)
+
+Ağsız ön benzetim (19 Aralık 2026), **ölçüm değildir**: paketler rastgele sayı üreteciyle kaybedilir, süreler
+modeldendir. Endüstriyel senaryo, D = 50 ms, f = 98, 64 KB, 3000 s (saldırı 1000-2000 s), 20 koşu.
+
+**Kural.** Uygun seçenek kalmayınca sensör, okuma başına beklenen enerjisi sınırı aşmayan (aday, en çok deneme
+K') çiftleri arasından başarısı en yüksek olanı seçer. Hiçbiri sınırın altında değilse en ucuz adayla tek deneme
+yapar (susmaz; kayıp tahmini güncellenmeye devam eder). Sınır, saldırısız koşuldaki (p = %1) optimumun 2, 5 ve
+10 katıdır (1,23 mJ → 2,46 / 6,15 / 12,29 mJ). Uygun seçenek varken sınır uygulanmaz.
+
+Saldırı penceresinde, histerezisli politika. Enerji artışı = aynı politikanın saldırısız enerjisine oranı.
+
+| Taban | Saldırı | Sınır | Enerji artışı | Kaybolan okuma | Geç ya da kayıp okuma |
+|---|---|---|---|---|---|
+| 2 | sürekli (%6) | 2× | 1,96× | %25,6 | %61,6 |
+| | | 5× | 3,52× | %15,3 | %19,6 |
+| | | 10× | 5,66× | %13,4 | %13,7 |
+| | | yok | 12,17× | %11,3 | %11,6 |
+| 2 | darbeli | 2× | 1,87× | %10,5 | %42,3 |
+| | | 5× | 3,54× | %7,1 | %7,9 |
+| | | 10× | 4,67× | %6,5 | %6,8 |
+| | | yok | 5,07× | %6,5 | %6,8 |
+| 2 | hedefli | 2× | 2,58× | %0,9 | %15,2 |
+| | | 5× | 3,73× | %0,8 | %1,2 |
+| | | 10× | 4,39× | %0,7 | %1,1 |
+| | | yok | 4,58× | %0,7 | %1,1 |
+| 1 | sürekli / darbeli / hedefli | hepsi | 2,4× / 1,9× / 2,7-3,0× | %0,7 / %0,6 / %0,2-0,4 | %1,5 / %1,3 / %0,9-4,0 |
+
+- **Taban 1'de sınır neredeyse etkisiz:** saldırı altında da uygun bir seçenek (Falcon) kalıyor, yedek kural
+  hiç çalışmıyor. Bedel downgrade'dir (okumaların %85-95'i kategori 1), enerji değil.
+- **Taban 2'de sınır, enerji saldırısını okuma kaybına çeviriyor.** Sürekli saldırıda sınırsız politika enerjiyi
+  12 katına çıkarıyor; 5× sınır enerjiyi 3,5 kata indiriyor, bedeli 4 puan daha fazla kayıp okuma.
+- **2× sınır deadline'ı da bozuyor:** ucuz kalmak için B büyüyor, en eski okumalar deadline'ı (10 s) kaçırıyor;
+  geç ya da kayıp okuma sürekli saldırıda %62'ye çıkıyor. Bu yüzden 5× makul bir orta nokta görünüyor.
+- Gerçekleşen enerji sınırın biraz üstünde kalabilir (taban 2, hedefli, 2×: 2,58×): sınır, *tahmin edilen* koşulda
+  beklenen enerjiye uygulanır; tahmin gecikmesi ve uygun seçeneğin olduğu anlar sınırın dışındadır.
+- Sınırsız politikaların sayıları önceki ön benzetimle birebir aynı (aynı seed'ler).
+
+Dayanak: `fig7_energy_cap.pdf`, `results/adaptive_energy_cap.csv`, `results/adaptive_simulation.csv`,
+`configs/adaptive.yaml` (`energy_cap_multiples`), `src/adaptive.py` (`Adapter._fallback`).

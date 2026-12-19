@@ -5,7 +5,7 @@ import random
 import pytest
 
 from src import device, selector
-from src.adaptive import Adapter, Hysteresis, LossEstimator, RttEstimator
+from src.adaptive import Adapter, Hysteresis, LossEstimator, RttEstimator, attempt_limited
 from src.selector import Condition
 
 SET = selector.load_settings()
@@ -75,3 +75,50 @@ def test_no_loss_rate_breaks_the_security_floor(loss):
     a = adapter(floor=2)
     a.decide(0, 50)
     assert a.decide(loss, 50).impl.nist_category >= 2
+
+
+# --- Enerji sınırı ---
+
+LIMITED = attempt_limited(DEV, INDUSTRIAL, SET, 98)
+
+
+def test_limited_matches_selector_at_full_attempts():
+    """K' = K iken sınırlı hesap seçicinin enerjisini ve başarısını aynen vermeli (her algoritma)."""
+    for c in options(6, 50):
+        energy, success = LIMITED(c, 6, 50, SET.link["max_attempts"])
+        assert energy == pytest.approx(c.objective("enerji"))
+        assert success == pytest.approx(c.success_rate)
+
+
+def test_fewer_attempts_cost_less_and_deliver_less():
+    c = next(c for c in options(6, 50) if c.impl.algorithm == "ML-DSA-44" and c.batch == 2)
+    values = [LIMITED(c, 6, 50, k) for k in range(1, 11)]
+    assert all(a[0] < b[0] and a[1] < b[1] for a, b in zip(values, values[1:]))
+
+
+def capped(cap_uj):
+    return Adapter(options, SET, 2, 64, Hysteresis(), cap_uj, LIMITED)
+
+
+def test_cap_bounds_expected_energy_when_nothing_is_feasible():
+    """Taban 2, %6 kayıp: uygun seçenek yok. Seçimin beklenen enerjisi sınırı aşmamalı."""
+    for cap in (2_500, 6_000, 12_000):
+        a = capped(cap)
+        c = a.decide(6, 50)
+        assert LIMITED(c, 6, 50, a.max_attempts)[0] <= cap
+
+
+def test_no_cap_keeps_the_old_fallback():
+    a, b = adapter(floor=2), capped(None)
+    assert a.decide(6, 50) == b.decide(6, 50) and b.max_attempts is None
+
+
+def test_cap_below_every_option_sends_once():
+    a = capped(1.0)
+    a.decide(6, 50)
+    assert a.max_attempts == 1
+
+
+def test_cap_does_not_touch_feasible_choices():
+    a = capped(1.0)
+    assert a.decide(1, 50).impl.algorithm == "ML-DSA-44" and a.max_attempts is None

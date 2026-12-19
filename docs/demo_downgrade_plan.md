@@ -143,8 +143,9 @@ algoritma ve B, okuma başına enerji, geçen süre. Sunan kişi saldırıyı tu
 
 ## 9. Karar verilmesi gerekenler
 
-1. **Uygun seçenek yokken ne yapılsın?** Şimdiki kural başarıyı en çok gözetir ve enerji saldırısına açıktır. Seçenek:
-   enerji bütçesi koymak, örneğin B'yi yine büyük tutup kayba razı olmak. Öneri: okuma başına enerjiye üst sınır.
+1. **Uygun seçenek yokken ne yapılsın?** *Karar (19 Aralık): okuma başına enerji üst sınırı, parametre olarak
+   (saldırısız optimumun 2, 5, 10 katı).* Sonuç `results/SUMMARY.md` bölüm 9'da: taban 2'de 5× sınır, sürekli
+   saldırıda enerjiyi 12 kattan 3,5 kata indiriyor, kaybolan okuma %11,3'ten %15,3'e çıkıyor.
 2. **Protokol değişsin mi?** Kimlikli ACK ve tazelik kontrolü yeni bir protokol sürümü demektir. Öneri: eski ölçümlere
    dokunmadan yalnızca demo sürümüne eklemek.
 3. **Ağ geçidinde taban kontrolü:** kaç anahtar saklanacağı (algoritma başına bir). Öneri: yalnızca tabanı sağlayanlar.
@@ -153,7 +154,8 @@ algoritma ve B, okuma başına enerji, geçen süre. Sunan kişi saldırıyı tu
 
 - [x] Tahmin ve uyarlama kodu, testleri (`src/adaptive.py`)
 - [x] Ağsız benzetim
-- [ ] Kararlar (bölüm 9)
+- [x] Kararlar (bölüm 9)
+- [x] Enerji üst sınırı ve ödünleşim eğrisi (`fig7_energy_cap.pdf`)
 - [ ] Sensör ve ağ geçidinin demo sürümü: mesaj başına değişen (algoritma, B), çok anahtar, HMAC'li ACK, taban kontrolü
 - [ ] Koşu sırasında netem değiştiren zaman çizelgesi ve hedefli saldırgan (aktarıcı)
 - [ ] Canlı ekran

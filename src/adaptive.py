@@ -11,7 +11,8 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Callable
 
-from src.selector import Candidate, Settings
+from src.model import analytic
+from src.selector import Candidate, Condition, Settings, model_inputs
 
 
 class LossEstimator:
@@ -72,6 +73,27 @@ class Hysteresis:
     dwell_messages: int = 0
 
 
+def attempt_limited(dev, scenario, settings: Settings, fragment_bytes: int):
+    """Enerji sınırı için: (aday, kayıp %, D ms, en çok deneme K') -> (okuma başına enerji µJ, başarı).
+
+    Selector'daki enerji hesabının aynısıdır, yalnızca K yerine K' kullanılır. K' küçüldükçe
+    mesaj başına harcanan enerji azalır, teslim olasılığı da düşer: sınırın ödünleşimi budur.
+    """
+    def run(c: Candidate, loss_pct: float, delay_ms: float, k: int) -> tuple[float, float]:
+        cfg, costs, _ = model_inputs(c.impl, c.batch, scenario,
+                                     Condition(loss_pct, delay_ms, fragment_bytes), settings)
+        energy = success = 0.0
+        for g in analytic.size_groups(cfg, costs):
+            q = analytic.attempt_success(g.n, loss_pct / 100)
+            delivered = analytic.delivery_success(q, k)
+            radio, sign = dev.energy_uj(c.impl, g.message_bytes, g.n,
+                                        analytic.expected_attempts(q, k), delivered)
+            energy += g.probability * (radio + sign)
+            success += g.probability * delivered
+        return energy / c.batch, success
+    return run
+
+
 class Adapter:
     """Seçimi tutar ve yalnızca gerektiğinde değiştirir.
 
@@ -80,12 +102,21 @@ class Adapter:
       - Şimdiki seçim tahmin edilen koşulda kısıtları bozuyorsa hemen değiştir.
       - Yalnızca daha ucuz bir seçenek varsa histerezisin üç şartı da sağlanmalı.
       - Hiç uygun seçenek yoksa başarı oranı en yüksek olana geç (güvenlik tabanı yine geçerli).
+      - Enerji sınırı verildiyse bu son durumda yalnızca okuma başına beklenen enerjisi sınırın
+        altında kalan (aday, K') çiftleri arasından seçilir (_fallback).
+
+    max_attempts: son kararın deneme sınırı; None, ayarlardaki K demektir.
     """
 
     def __init__(self, evaluate: Callable[[float, float], list[Candidate]], settings: Settings,
-                 floor: int, ram_kb: int, hysteresis: Hysteresis):
+                 floor: int, ram_kb: int, hysteresis: Hysteresis,
+                 energy_cap_uj: float | None = None, limited=None):
         self.evaluate, self.settings = evaluate, settings
         self.floor, self.ram_kb, self.hysteresis = floor, ram_kb, hysteresis
+        self.energy_cap_uj, self.limited = energy_cap_uj, limited
+        if energy_cap_uj is not None and limited is None:
+            raise ValueError("enerji sınırı için attempt_limited() gerekir")
+        self.max_attempts: int | None = None
         self.current: Candidate | None = None
         self.pending, self.agreed, self.since_change = None, 0, 0
         self.changes = 0
@@ -94,6 +125,28 @@ class Adapter:
         """Güvenlik tabanı ve RAM: koşul ne olursa olsun değişmeyen kısıtlar."""
         return [c for c in options if c.impl.nist_category >= self.floor
                 and c.ram_bytes <= self.ram_kb * 1024]
+
+    def _fallback(self, options: list[Candidate], loss_pct: float,
+                  delay_ms: float) -> tuple[Candidate, int | None]:
+        """Uygun seçenek yokken: (aday, deneme sınırı).
+
+        Sınır yoksa: başarısı en yüksek aday, K deneme (eşitlikte düşük rho).
+        Sınır varsa: enerjisi sınırı aşmayan (aday, K') çiftlerinden başarısı en yüksek olan
+        (eşitlikte ucuz olan). Hiçbiri sınırın altında değilse en ucuz aday ve tek deneme:
+        sensör susmaz, böylece kayıp tahmini güncellenmeye devam eder.
+        """
+        if self.energy_cap_uj is None:
+            return max(options, key=lambda c: (round(c.success_rate, 6), -c.rho)), None
+        best, best_key = None, None
+        for c in options:
+            for k in range(1, self.settings.link["max_attempts"] + 1):
+                energy, success = self.limited(c, loss_pct, delay_ms, k)
+                if energy <= self.energy_cap_uj and (best_key is None
+                                                     or (round(success, 6), -energy) > best_key):
+                    best, best_key = (c, k), (round(success, 6), -energy)
+        if best is None:
+            best = (min(options, key=lambda c: self.limited(c, loss_pct, delay_ms, 1)[0]), 1)
+        return best
 
     def _switch(self, new: Candidate) -> Candidate:
         if self.current is not None and _key(new) != _key(self.current):
@@ -105,10 +158,12 @@ class Adapter:
     def decide(self, loss_pct: float, delay_ms: float) -> Candidate:
         """Bir sonraki batch için seçim. Batch başlarken çağrılır."""
         self.since_change += 1
+        self.max_attempts = None
         options = self._allowed(self.evaluate(loss_pct, delay_ms))
         feasible = [c for c in options if not c.violations(self.settings, self.floor, self.ram_kb)]
         if not feasible:
-            return self._switch(max(options, key=lambda c: (round(c.success_rate, 6), -c.rho)))
+            choice, self.max_attempts = self._fallback(options, loss_pct, delay_ms)
+            return self._switch(choice)
         best = min(feasible, key=lambda c: c.objective("enerji"))
         now = next((c for c in feasible if self.current and _key(c) == _key(self.current)), None)
         if now is None:
