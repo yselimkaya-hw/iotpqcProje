@@ -1,1 +1,184 @@
-% (yazılacak)
+% Deney düzeneği. Kaynak: README, configs/*.yaml, results/network_check.csv, firmware/README.md,
+% results/SUMMARY.md bölüm 2, 7c, 8, 11.
+\section{Deney Düzeneği}
+\label{sec:duzenek}
+
+\subsection{Ağ emülasyonu}
+
+Ölçümler tek bir Linux bilgisayarda yapıldı. Sensör ve ağ geçidi ayrı ağ ad alanlarında (network namespace)
+çalışan Python programlarıdır. İki ad alanı bir veth çiftiyle bağlandı. Her iki veth arayüzüne ayrı bir netem
+kuyruğu kuruldu; böylece kayıp her iki yönde ayrı ayrı uygulandı. netem ayarları şunlardır:
+\begin{itemize}
+  \item tek yön gecikme $D$;
+  \item bağımsız kayıp (\texttt{loss random}) $p$;
+  \item hız sınırı 250~kbit/s;
+  \item kuyruk sınırı 10.000 paket.
+\end{itemize}
+Kayıp üretecinin seed'i, yapılandırmanın seed'inden ve yönden türetildi.
+
+Ölçümü bozabilecek iki etki kapatıldı. IPv6 kapatıldı, çünkü kendiliğinden gönderdiği paketler kayıp sırasını
+bozar. ARP kayıtları statik yapıldı, çünkü ARP paketleri de kaybolabilir.
+
+\textbf{Emülasyonun kontrolü.} Emülasyon, ping ve \texttt{tc} sayaçlarıyla beş senaryoda kontrol edildi
+(\texttt{results/network\_check.csv}). Örneğin ``hepsi birlikte'' senaryosunun ayarları $D = 50$~ms, $p = \%10$
+ve 250~kbit/s'tir. Bu senaryoda ölçülen değerler şunlardır:
+\begin{itemize}
+  \item RTT: beklenen 106,784~ms, ölçülen 106,903~ms;
+  \item ping kaybı: beklenen \%19,0, ölçülen \%19,2;
+  \item yönlerin kaybı: \%10,2 ve \%10,0.
+\end{itemize}
+
+\textbf{Kaybın yeniden hesaplanması.} Seed verildiğinde netem her paket için çekirdeğin taus113 üretecinden bir
+sayı çeker. Bu hesap Python'da yeniden yazıldı. Böylece bir koşuda hangi paketin kaybolacağı, ölçüm
+yapılmadan bilinebiliyor. Bu araç iki soruyu birbirinden ayırmak için kullanıldı:
+\begin{enumerate}
+  \item Kayıpların yalnızca netem'den mi geldiği, yoksa programların da mesaj kaybedip kaybetmediği.
+  \item Model ile ölçüm arasındaki farkın seçilen seed'in rastlantısından mı kaynaklandığı.
+\end{enumerate}
+
+\textbf{İmza işlemleri.} İmzalama ve doğrulama liboqs~0.17.0 ile yapıldı \cite{liboqs}. Bütün ölçümlerde
+alıcıda geçersiz çıkan imza olmadı.
+
+Sensörün Cortex-M4 üzerindeki imzalama süresi iki biçimde ele alındı:
+\begin{itemize}
+  \item İlk ızgarada, bilgisayardaki imzalama süresi ölçümden çıkarıldı ve analizde pqm4 süresi eklendi.
+  \item Kuyruk kampanyalarında, sensör programı imzalamadan sonra pqm4 süresine tamamlayana kadar bekledi.
+        Böylece kuyruk gerçekçi biçimde oluştu.
+\end{itemize}
+
+\subsection{Ölçüm kampanyaları}
+
+Tablo~\ref{tab:kampanyalar}'da yedi kampanya listelenmiştir. Toplam 2256 koşu ve 226.500 mesaj ölçüldü.
+
+\begin{table}[t]
+\centering
+\caption{Ölçüm kampanyaları. Toplam 2256 koşu, 226.500 mesaj.}
+\label{tab:kampanyalar}
+\begin{tabular}{@{}p{0.40\columnwidth}rrp{0.28\columnwidth}@{}}
+\toprule
+Kampanya & Koşu & Mesaj/koşu & Amaç \\
+\midrule
+İlk ızgara (5 alg.\ $\times$ 5 $B$ $\times$ 7 $p$ $\times$ 4 $D$ $\times$ $f \in \{50, 100\}$, $T_s = 0{,}1$~s) & 1400 & 30 & RQ1, RQ2 \\
+Servis süresi, $f = 98$ & 700 & 30 & Servis örnekleri \\
+Uygulanabilirlik sınırı & 36 & 2000 & ``Başarı $\ge$ \%99'' kararı \\
+Uzun kuyruk ($\rho = 0{,}7$--$1$) & 77 & 1000 & Kuyruk modelleri \\
+$T_s = 1$~s doğrulaması & 25 & 300 & Kuyruk modelleri \\
+$\rho \approx 0{,}98$ tekrarı (10 seed) & 10 & 300 & Uç koşunun tekrarı \\
+Falcon-padded-512 & 8 & 500 & Sabit uzunluklu Falcon \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+İlk ızgarada $f = 100$ kullanıldı. Daha sonra $f = 100$'ün 127 byte'lık çerçeveye sığmadığı (129 byte)
+görüldü. Seçici ve kuyruk hesapları $f = 98$ ile yapıldı; bunun için $f = 98$ servis kampanyası ayrıca
+koşuldu.
+
+\subsection{Senaryolar ve parametre ızgarası}
+
+Seçicinin incelediği dört senaryo Tablo~\ref{tab:senaryolar}'dadır. Okuma aralıkları RFC~5673'teki endüstriyel
+kullanım aralığından seçildi \cite{rfc5673}. Deadline'lar bu çalışmanın varsayımıdır.
+
+\begin{table}[t]
+\centering
+\caption{Senaryolar. Deadline'lar varsayımdır.}
+\label{tab:senaryolar}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Senaryo & Okuma aralığı $T_s$ & Deadline $\Delta$ \\
+\midrule
+Stres & 0,1~s & 2~s \\
+Endüstriyel & 1~s & 10~s \\
+Yavaş izleme & 10~s & 60~s \\
+Çevre izleme & 60~s & 600~s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Her senaryoda 56 ağ koşulu vardır:
+\begin{itemize}
+  \item tek yön kayıp $p \in \{0, 1, 2, 5, 10, 15, 20\}$~\%;
+  \item gecikme $D \in \{10, 50, 100, 200\}$~ms;
+  \item parça boyutu $f \in \{50, 98\}$~byte.
+\end{itemize}
+
+Bunlara ek olarak üç güvenlik tabanı (NIST kategorisi $\ge 1, 2, 3$) ve üç RAM bütçesi (16, 64, 128~KB)
+incelendi. Toplam $4 \times 56 \times 3 \times 3 = 2016$ durum eder. Diğer sabitler: $d = 32$~byte,
+$K = 10$, $R = 250$~kbit/s, başarı eşiği \%99, zamanında teslim eşiği \%99.
+
+\subsection{Cihaz parametreleri ve kaynakları}
+
+Cihaz parametreleri Tablo~\ref{tab:cihaz}'dadır. İmzalama cycle'ları ve stack değerleri pqm4'ten
+alındı~\cite{pqm4}. pqm4 bu değerleri 24~MHz'de ve flash beklemesi olmadan ölçmüştür. Akımlar veri
+sayfalarından alındı \cite{stm32f407,cc2420}. Bu değerlerin hiçbiri bu çalışmada gerçek kart üzerinde
+ölçülmedi.
+
+\begin{table}[t]
+\centering
+\caption{İmza uygulamaları (Cortex-M4, pqm4). Stack: imzalama, anahtar ve mesaj tamponları hariç.}
+\label{tab:cihaz}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Uygulama & Kat. & $s$ (byte) & İmzalama cycle & Stack (byte) \\
+\midrule
+Falcon-padded-512 m4f\textsuperscript{a} & 1 & 666 & 22.469.685 & 41.952 \\
+ML-DSA-44 m4f & 2 & 2420 & 3.943.121 & 44.816 \\
+ML-DSA-44 m4fstack & 2 & 2420 & 8.927.957 & 5.020 \\
+ML-DSA-65 m4f & 3 & 3309 & 6.193.171 & 68.872 \\
+ML-DSA-65 m4fstack & 3 & 3309 & 17.242.683 & 6.556 \\
+SLH-DSA-SHA2-128s clean\textsuperscript{b} & 1 & 7856 & 7.657.558.168 & 2.556 \\
+Ed25519 (referans) & 0 & 64 & 496.039 & -- \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize\raggedright
+\textsuperscript{a}\,pqm4'ün geçici FN-DSA sürümü; yalnızca 10 çalıştırma.
+\textsuperscript{b}\,pqm4'te optimize sürümü yok.
+Ed25519 değeri ayrı bir Cortex-M4 uygulamasından alındı \kaynak{Ed25519 Cortex-M4 uygulaması}.
+\end{table}
+
+Ana sonuçlarda Falcon'un sabit uzunluklu sürümü kullanıldı. Değişken uzunluklu Falcon-512 ayrıca
+karşılaştırıldı (Bölüm~\ref{sec:sonuclar}).
+
+\subsection{QEMU'da bellek ölçümü}
+
+Gerçek kart olmadığı için imzalama ve doğrulamanın bellek kullanımı QEMU'nun \texttt{mps2-an386}
+(Cortex-M4) makinesinde ölçüldü. pqm4 uygulamaları pqm4'ünkiyle aynı ayarlarla derlendi (\texttt{-O3}, sert
+FPU). Derleyici sürümü farklıydı: pqm4 gcc~11.3, burada gcc~16.2. Ölçülen büyüklükler şunlardır:
+
+\begin{itemize}
+  \item \textbf{Stack.} İşlemden önce stack'in altındaki 256~KB bilinen bir değerle boyandı. İşlemden sonra
+        boyanın nereye kadar bozulduğuna bakıldı (stack painting). 10 anahtar ve 5 mesaj boyu
+        ($B = 1, 2, 5, 10, 20$) denendi; en büyük değer alındı.
+  \item \textbf{Flash ve statik RAM.} Yalnızca imzalayan ve yalnızca doğrulayan iki ayrı programın linker
+        map'inden okundu.
+  \item \textbf{Doğruluk.} Her imza cihaz kodunda doğrulandı. Bir biti bozulmuş mesajın reddedildiği de
+        kontrol edildi. ML-DSA imzaları ayrıca bilgisayarda liboqs ile doğrulandı.
+\end{itemize}
+
+\textbf{QEMU ile süre ölçülmedi.} QEMU komutların sonucunu doğru üretir, süresini üretmez. Komut başına
+cycle'ı, flash beklemesini ve önbelleği modellemez. Bu yüzden süreler pqm4'ün gerçek kart ölçümlerinden
+alındı.
+
+Tek istisna, sensörde çalışan seçicinin maliyetidir (Bölüm~\ref{sec:sonuc-onboard}). Orada süre değil, komut
+sayısı ölçüldü. Bunun için \texttt{-icount shift=0} kullanıldı; bu ayarla sanal saat her komutta 1~ns ilerler.
+Komut sayısı cycle değildir; Cortex-M4'te komut başına cycle (CPI) 1--2 aralığında varsayıldı.
+
+\subsection{Downgrade deneyi düzeneği}
+
+Uyarlamalı sensör, saldırgan ve ağ geçidi gerçek UDP soketleri üzerinden çalışan ayrı süreçlerdir.
+Saldırgan, sensör ile ağ geçidi arasına giren bir aktarıcı programdır. Bu program kayıp, gecikme ve hız
+sınırını kendisi uygular (loopback modu). Ayrıca hedefli düşürme ve protokol saldırılarını da yapar.
+
+netns modunda gecikme, hız ve temel kayıp netem'den gelir. Bu modda aktarıcı yalnızca saldırgandır; kayıp
+saldırısında netem'in kayıp oranını koşu sırasında değiştirir.
+
+Zaman hızlandırıldı: stres senaryosu kullanıldı ($T_s = 0{,}1$~s, $\Delta = 2$~s). Diğer ayarlar şunlardır:
+\begin{itemize}
+  \item $D = 50$~ms, $f = 98$, 64~KB RAM;
+  \item temel kayıp \%0,5, saldırı kaybı \%3.
+\end{itemize}
+Temel kayıp bilerek \%1 seçilmedi. Bu koşulda ML-DSA-44'ten Falcon'a geçiş noktası \%1,5'tir. \%1'de tahmin
+gürültüsü, saldırı olmadan da sensörü Falcon'a geçirebiliyordu.
+
+Her koşu 300~s sürer: 60~s saldırısız, 120~s saldırı, 120~s dönüş. Deney matrisi ve sonuçları
+Bölüm~\ref{sec:guvenlik}'tedir.
