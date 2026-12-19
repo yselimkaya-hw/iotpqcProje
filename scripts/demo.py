@@ -117,7 +117,9 @@ def launch(run_dir: Path, attack: str, floor: int, cap: float | None, hysteresis
     try:
         processes["relay"] = _start("src.relay", [
             *common, "--attack", attack, "--port-offset", port_offset, "--seed", seed, "--mode", mode,
-            "--bind", "0.0.0.0" if netns else "127.0.0.1", "--net-suffix", net_suffix], run_dir, True, ns_g)
+            "--bind", "0.0.0.0" if netns else "127.0.0.1",
+            # "=" ile: ek "-w0" gibi tireyle başlar; ayrı yazılırsa argparse onu seçenek sanır
+            f"--net-suffix={net_suffix}"], run_dir, True, ns_g)
         processes["gateway"] = _start("src.demo_gateway", [
             *common, "--floor", floor, "--port-offset", port_offset,
             *(["--buffers", buffers] if buffers else [])], run_dir, True, ns_g)

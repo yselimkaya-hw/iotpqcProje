@@ -145,3 +145,10 @@ def test_netns_mode_requires_root(monkeypatch):
 def test_netns_attacker_leaves_random_loss_to_netem():
     a = Attacker({**CFG, "base_loss_pct": 100}, timeline("yok"), seed=1, emulate_loss=False)
     assert not a.drop(5, b"\x03" + bytes(20), True)
+
+
+def test_net_suffix_starting_with_dash():
+    """netns ekleri "-w0" gibi tireyle başlar; demo bu yüzden "--net-suffix=-w0" biçiminde geçirir."""
+    from src import relay
+    args = relay.parse_args(["--run-dir", "x", "--t0", "0", "--net-suffix=-w0"])
+    assert args.net_suffix == "-w0"

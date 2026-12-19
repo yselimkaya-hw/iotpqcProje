@@ -280,7 +280,7 @@ def run(cfg: dict, run_dir: Path, t0_ns: int, tl: demo.Timeline, port_offset: in
     log.close()
 
 
-def main() -> None:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", type=Path, default=demo.CONFIG)
     parser.add_argument("--run-dir", type=Path, required=True)
@@ -292,7 +292,11 @@ def main() -> None:
     parser.add_argument("--mode", choices=["loopback", "netns"], default="loopback")
     parser.add_argument("--bind", default="127.0.0.1", help="sensör tarafı (netns: 0.0.0.0)")
     parser.add_argument("--net-suffix", default="", help="namespace adı eki (NET_SUFFIX)")
-    args = parser.parse_args()
+    return parser.parse_args(argv)
+
+
+def main() -> None:
+    args = parse_args()
     cfg = demo.load_config(args.config)
     tl = demo.timeline(cfg, args.attack)
     run(cfg, args.run_dir, args.t0, tl, args.port_offset,
