@@ -1,0 +1,60 @@
+% Bitirme raporu TASLAĞI. IEEE dergi şablonu (IEEEtran, journal).
+% Derleme: report/ içinde "make" (pdflatex + bibtex). Şekiller ../results/figures/paper/tr/ altından gelir.
+%
+% İşaretler:
+%   %%DOĞRULA%%      : emin olunmayan bilgi; yayından önce kontrol edilmeli.
+%   [KAYNAK: konu]   : buraya kaynak eklenecek (ilgili çalışmalar bilerek boş bırakıldı).
+\documentclass[journal]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[turkish,shorthands=off]{babel}   % shorthands=off: "=" ve ":" etkin karakter olmasın
+\usepackage{amsmath,amssymb}
+\usepackage{icomma}        % matematikte ondalık virgül: 0,99 doğru aralıkla dizilir
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../results/figures/paper/tr/}}
+
+% Taslak işaretleri PDF'te de görünsün
+\newcommand{\dogrula}{\textcolor{red}{\textbf{[DOĞRULA]}}}
+\newcommand{\kaynak}[1]{\textcolor{blue}{[KAYNAK: #1]}}
+
+% Sık kullanılan semboller
+\newcommand{\Es}{\mathbb{E}}
+\newcommand{\Ss}{S}
+
+\begin{document}
+
+\title{Kayıplı IoT Bağlantılarında Post-Kuantum İmzalı Batch Veri İletimi:\\
+Analitik Model, Uyarlamalı Seçim ve Downgrade Saldırılarına Karşı Koruma}
+
+\author{%
+  \IEEEauthorblockN{Yazar Adı Soyadı}\\
+  \IEEEauthorblockA{Bölüm, Üniversite \quad (taslak, \today)}}
+
+\markboth{Bitirme Projesi Raporu --- TASLAK}{}
+
+\maketitle
+
+\input{sections/ozet}
+\input{sections/giris}
+\input{sections/ilgili}
+\input{sections/sistem}
+\input{sections/model}
+\input{sections/duzenek}
+\input{sections/sonuclar}
+\input{sections/guvenlik}
+\input{sections/tartisma}
+\input{sections/sinirliliklar}
+\input{sections/sonuc}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

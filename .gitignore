@@ -22,3 +22,10 @@ results/duyarlilik_*/*
 # firmware/bench: indirilen kaynaklar ve derleme çıktısı
 firmware/bench/deps/
 firmware/bench/build/
+
+# report/: LaTeX derleme çıktıları
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.log
+report/*.out
