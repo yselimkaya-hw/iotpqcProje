@@ -1,1 +1,155 @@
-% (yazılacak)
+% Sistem ve tehdit modeli. Kaynak: src/protocol.py, src/protocol_v2.py, src/sensor.py, src/demo_gateway.py,
+% docs/demo_downgrade_plan.md, configs/device.yaml.
+\section{Sistem ve Tehdit Modeli}
+\label{sec:sistem}
+
+\subsection{Bileşenler}
+
+Sistemde iki taraf vardır.
+
+\textbf{Sensör.} Cortex-M4 sınıfı bir mikrodenetleyici ve 802.15.4 radyosu olan, pille çalışan bir cihazdır.
+Cihaz modelinde STM32F407 \cite{stm32f407} ve CC2420 \cite{cc2420} kullanıldı. Sensör her $T_s$ sürede bir
+$d = 32$ byte'lık okuma üretir.
+
+\textbf{Ağ geçidi.} Bilgisayar sınıfı, kısıtsız bir alıcıdır. Gelen parçaları birleştirir, imzayı doğrular ve
+ACK gönderir. Alıcının da kısıtlı bir cihaz olduğu durum ayrıca incelenmiştir
+(Bölüm~\ref{sec:sonuc-ram}).
+
+\subsection{Batch'li imza ve mesaj biçimi}
+
+Sensör $B$ okuma biriktirir ve hepsini tek bir imzayla imzalar. Gönderilen mesaj şöyledir:
+\[
+  \text{mesaj} = \text{okuma}_1 \,\|\, \cdots \,\|\, \text{okuma}_B \,\|\, \text{imza},
+  \qquad |\text{mesaj}| = Bd + s .
+\]
+
+İmzalanan veriye mesajda yer kaplamayan dört alan da eklenir: algoritma numarası, mesaj numarası (ID), $B$ ve
+$d$. Böylece saldırgan başlıktaki algoritmayı, mesaj numarasını ya da $B$'yi değiştirirse imza doğrulaması
+başarısız olur. İmza bir kez hesaplanır ve yeniden gönderimlerde aynı imza kullanılır.
+
+\subsection{Parçalama}
+
+Mesaj, $f$ byte'lık parçalara bölünür. Yalnızca son parça kısa olabilir. Her parçaya 13 byte'lık bir başlık
+eklenir. Başlıkta şu alanlar bulunur: tür, algoritma, mesaj ID (4 byte), deneme numarası, parça indeksi,
+toplam parça sayısı ve $B$.
+
+802.15.4 çerçevesinin üst sınırı 127 byte'tır. Bir parça için bu sınırın dağılımı şöyledir:
+\begin{itemize}
+  \item 11 byte MAC başlığı (kısa adres ve FCS dahil);
+  \item 5 byte 6LoWPAN sonraki-parça başlığı \cite{rfc4944};
+  \item 13 byte bizim başlığımız;
+  \item $f$ byte veri.
+\end{itemize}
+Buradan en büyük parça yükü $f = 127 - 11 - 5 - 13 = 98$ byte çıkar. Çalışmada $f \in \{50, 98\}$ incelendi.
+PHY katmanının 6 byte'ı (preamble, SFD ve uzunluk) 127 byte sınırına dahil değildir, ama havaya çıkan byte ve
+enerji hesabına katılır.
+
+\subsection{Tekrar gönderim}
+
+Bir deneme, mesajın $n$ parçasının hepsinin sırayla gönderilmesidir. Ağ geçidi parçaları birleştirir; mesaj
+tamamlanıp imza geçerliyse 6 byte'lık bir ACK gönderir. ACK şu alanları taşır: tür, mesaj ID ve deneme
+numarası.
+
+Sensör ACK'i şu süre kadar bekler:
+\[
+  \tau(n) = \frac{8\, n\, (f + 13 + 42)}{R} + 2D + 50~\text{ms} .
+\]
+Formüldeki terimler:
+\begin{itemize}
+  \item Birinci terim: parçaların bağlantıda sırayla gönderilme süresidir. 42 byte, emülasyondaki Ethernet,
+        IP ve UDP başlıklarıdır.
+  \item $D$: tek yön gecikmedir.
+  \item 50~ms: ACK'in hazırlanması ve doğrulama için ayrılan paydır.
+\end{itemize}
+
+ACK gelmezse mesajın \emph{tamamı} yeniden gönderilir. Bu, klasik 6LoWPAN davranışıdır: parça bazında
+yeniden gönderim yoktur. En çok $K = 10$ deneme yapılır; ardından mesaj kaybolmuş sayılır.
+
+Sensör tek sunuculu bir kuyruk gibi davranır. Bir mesaj bitmeden (teslim edilmeden ya da vazgeçilmeden)
+sonraki mesaja başlanmaz. Yeni okumalar bu sırada birikmeye devam eder.
+
+\subsection{Uyarlamalı sensör}
+
+Uyarlamalı sürümde sensör, her batch'in başında (algoritma, $B$) seçimini yeniler. Karar, ağ koşulunun
+tahminine dayanır:
+
+\begin{itemize}
+  \item \textbf{Kayıp tahmini.} Sensör tek tek parçaları göremez. Yalnızca bir denemenin ACK alıp almadığını
+        bilir. Son 60 denemenin sonuçlarından tek yön kayıp $p$'nin en büyük olabilirlik tahmini alınır. Her
+        deneme kendi parça sayısıyla hesaba katılır.
+  \item \textbf{Gecikme tahmini.} ACK hangi denemeye ait olduğunu taşıdığı için RTT ölçümü belirsiz değildir.
+        $D = (\text{RTT} - \text{gönderim süresi})/2$, $1/8$ katsayılı üstel ortalamayla yumuşatılır
+        \kaynak{RFC 6298}.
+\end{itemize}
+
+Seçim analitik modelle yapılır (Bölüm~\ref{sec:secici}). Kurallar şunlardır:
+\begin{enumerate}
+  \item Şimdiki seçim tahmin edilen koşulda kısıtları bozuyorsa hemen değiştirilir.
+  \item Yalnızca daha ucuz bir seçenek varsa, geçiş için histerezisin üç koşulunun hepsi sağlanmalıdır:
+        en az \%10 kazanç, art arda 3 aynı karar ve son değişimden beri en az 10 mesaj.
+  \item Hiç uygun seçenek yoksa bir yedek kural uygulanır (Bölüm~\ref{sec:guv-sinir}).
+\end{enumerate}
+
+\textbf{Güvenlik tabanı} cihaz kurulurken verilir. Ağdan gelen hiçbir değer tabanı değiştiremez.
+
+\subsection{Tehdit modeli}
+
+\textbf{Saldırganın yapabildikleri.} Saldırgan, sensör ile ağ geçidi arasındaki paketleri dinleyebilir,
+düşürebilir, geciktirebilir ve araya kendi paketlerini sokabilir. Kullanılan algoritmayı ve $B$'yi parça
+başlığından okuyabilir. Uyarlama kurallarını bilir; kuralların gizli olması bir savunma sayılmaz.
+
+\textbf{Saldırganın yapamadıkları.} Anahtarları ele geçiremez, imza taklit edemez ve sensörün yazılımını
+değiştiremez.
+
+\textbf{Hedefler.} Saldırganın olası hedefleri Tablo~\ref{tab:tehdit}'te verilmiştir.
+
+\begin{table}[t]
+\centering
+\caption{Saldırganın hedefleri ve bu çalışmadaki kapsamı.}
+\label{tab:tehdit}
+\begin{tabular}{@{}p{0.26\columnwidth}p{0.38\columnwidth}p{0.24\columnwidth}@{}}
+\toprule
+Hedef & Yöntem & Kapsam \\
+\midrule
+G1.\ Zayıf kategoriye indirmek & Kaybı artırır; seçici ML-DSA-44'ten (kategori~2) Falcon'a (kategori~1) geçer & Ana deney \\
+G2.\ Enerji tüketmek & Seçiciyi küçük $B$'ye ve çok denemeye iter & Ana deney \\
+G3.\ Salınım & Kaybı açıp kapatarak seçimi sürekli değiştirtir & Ana deney \\
+G4.\ Tahmini kandırmak & Sahte ACK; sensör teslim edilmeyen mesajı edilmiş sayar & Kimlikli ACK \\
+G5.\ Hizmeti kesmek & Her şeyi düşürür & Kapsam dışı \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Kayıp enjeksiyonu.} Üç biçim incelendi:
+\begin{itemize}
+  \item \emph{Sürekli:} saldırı boyunca kayıp oranı yüksek tutulur.
+  \item \emph{Darbeli:} kayıp belirli aralıklarla açılıp kapatılır.
+  \item \emph{Hedefli:} her denemede belirli bir olasılıkla tek bir parça düşürülür.
+\end{itemize}
+Hedefli düşürme saldırgan için ucuzdur: tek parça eksilince mesajın tamamı yeniden gönderildiği için deneme
+başına bir parça düşürmek yeter.
+
+\textbf{Protokol saldırıları.} Ölçümlerde kullanılan protokolde (v1) kod okunarak üç açık bulundu:
+\begin{enumerate}
+  \item \emph{ACK taklit edilebilir:} ACK'in kimliği doğrulanmaz. Mesaj ID'sini gören biri sahte ACK
+        gönderebilir. Sensör mesajı teslim edilmiş sayar; okuma sessizce kaybolur, kayıp tahmini de yanılır.
+  \item \emph{Tek sahte parça birleştirmeyi sıfırlar:} birleştirici tek tamponludur. Başka bir mesaja ya da
+        denemeye ait tek bir parça, o ana kadar gelen parçaları sildirir.
+  \item \emph{Eski mesaj yeniden kabul edilir:} kaydedilmiş, geçerli imzalı bir mesaj tekrar gönderilirse
+        ağ geçidi onu yine kabul eder.
+\end{enumerate}
+
+Ölçümlerin protokolü değiştirilmedi. Bu açıklar demo sürümünde (protokol v2) kapatıldı ve ayrı ayrı
+denendi:
+\begin{itemize}
+  \item \textbf{Kimlikli ACK.} ACK'e paylaşılan anahtarla 8 byte'lık kesilmiş HMAC-SHA256 eklendi (6 → 14 byte).
+  \item \textbf{Tazelik kontrolü.} Ağ geçidi sensör başına son kabul ettiği mesaj ID'sini tutar ve daha
+        küçüğünü reddeder. ID zaten imzalı veride olduğu için ek byte gerekmez.
+  \item \textbf{İki tamponlu birleştirici.}
+\end{itemize}
+
+Ağ geçidi kontrolleri ucuzdan pahalıya şu sırayla yapar: güvenlik tabanı, tazelik, imza.
+
+\textbf{Ağ geçidindeki taban kontrolü asıl savunmadır.} Ağ geçidi kategori~1 imzaları kabul ettiği sürece
+sistemin güvenliği kategori~1'dir; sensörün o an ne seçtiği önemli değildir. Falcon'u kırabilen bir saldırganın
+sensörü Falcon'a itmesine gerek yoktur: sahte mesajı doğrudan kendisi gönderir.
