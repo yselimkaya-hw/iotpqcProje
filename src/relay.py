@@ -230,7 +230,7 @@ def run(cfg: dict, run_dir: Path, t0_ns: int, tl: demo.Timeline, port_offset: in
     command_file, command_stamp = run_dir / "kontrol", 0
     sensor = None                                   # ilk paketten öğrenilir
     pending: list[tuple[int, int, socket.socket, bytes, tuple]] = []   # (varış, sıra, soket, veri, hedef)
-    sequence, last_report, last_attack, last_poll = 0, -1, None, 0.0
+    sequence, last_report, last_attack, last_poll, lag_max_ms = 0, -1, None, 0.0, 0.0
     print("READY", flush=True)
 
     while (t := demo.now_s(t0_ns)) < stop_after_s:
@@ -266,14 +266,16 @@ def run(cfg: dict, run_dir: Path, t0_ns: int, tl: demo.Timeline, port_offset: in
                     sequence += 1
         for packet in attacker.replay(t):
             to_gateway.sendto(packet, gateway)
-        while pending and pending[0][0] <= time.monotonic_ns():
-            _, _, out, datagram, dest = heapq.heappop(pending)
+        while pending and pending[0][0] <= (sent := time.monotonic_ns()):
+            due, _, out, datagram, dest = heapq.heappop(pending)
             out.sendto(datagram, dest)
+            # Zamanlama doğruluğu: paket planlanan andan ne kadar geç yollandı (paralel koşu kontrolü)
+            lag_max_ms = max(lag_max_ms, (sent - due) / 1e6)
         name, loss, kill = attacker.state(t)
         if int(t) != last_report or name != last_attack:   # saniyede bir ve saldırı değişince
             log.write(t=round(t, 3), attack=name, loss_pct=round(100 * loss, 2), kill_attempt=kill,
                       passed=attacker.passed, **attacker.dropped, injected=dict(attacker.injected),
-                      netem_changes=netem.changes if netem else None)
+                      netem_changes=netem.changes if netem else None, lag_max_ms=round(lag_max_ms, 3))
             last_report, last_attack = int(t), name
     log.close()
 

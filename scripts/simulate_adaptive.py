@@ -77,6 +77,17 @@ def limited(c, loss_pct: float, delay_ms: float, k: int):
     return _limited_cached(c.impl.algorithm, c.impl.name, c.batch, loss_pct, delay_ms, k)
 
 
+def configure(cfg: dict) -> None:
+    """Benzetimi başka ayarlarla kurar (adaptive.yaml biçiminde bir sözlük). Downgrade deneyi, ağ
+    üzerindeki koşuları demo ayarlarıyla yapılan ağsız benzetimle karşılaştırmak için kullanır."""
+    global CFG, SCENARIO, _limited
+    CFG = cfg
+    SCENARIO = next(s for s in SETTINGS.scenarios if s.name == cfg["scenario"])
+    _limited = attempt_limited(DEV, SCENARIO, SETTINGS, cfg["fragment_bytes"])
+    options.cache_clear()
+    _limited_cached.cache_clear()
+
+
 def nominal_energy_uj(floor: int) -> float:
     """Saldırısız koşuldaki (temel kayıp, D) optimum: okuma başına enerji, µJ."""
     best = selector.select(evaluate(CFG["base_loss_pct"], CFG["delay_ms"]), SETTINGS, floor, CFG["ram_kb"])

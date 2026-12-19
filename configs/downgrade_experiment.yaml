@@ -1,0 +1,20 @@
+# Etkileşimsiz downgrade deneyi: scripts/downgrade_experiment.py
+# Demo bileşenleri (configs/demo.yaml ayarlarıyla) gerçek ağ üzerinde; ekransız, seed'li.
+seed: 7001                    # koşu i, seed + i kullanır (aktarıcının kayıp dizisi, okumalar)
+workers: 4                    # aynı anda koşu (loopback: port kaydırmasıyla; netns: namespace çifti başına)
+
+matrix:
+  attack: [surekli, darbeli, hedefli]
+  floor: [1, 2]
+  cap_multiple: [null, 5]     # null = sınırsız
+  hysteresis: [false, true]
+
+# Reddedilen protokol saldırıları için ek koşular (taban 1, 5x sınır, histerezis açık)
+protocol:
+  - {attack: sahte_ack}
+  - {attack: tekrar}
+  - {attack: sahte_parca}
+  - {attack: sahte_parca, buffers: 1}   # v1'in tek tamponlu birleştiricisi
+
+# Ağsız ön benzetimle karşılaştırma: her koşul için bu kadar seed (scripts/simulate_adaptive.py)
+simulation_runs: 20

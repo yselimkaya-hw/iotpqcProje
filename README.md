@@ -344,6 +344,27 @@ Zaman hızlandırılmıştır (stres senaryosu, T_s = 0,1 s, deadline 2 s). Bir 
 saldırı (%3 kayıp), 120 s dönüş. Ekran için terminal en az 100 x 32 olmalı. Bitince `ozet.json` yazılır:
 tabanın altında gönderilen okuma oranı, enerji artışı, kaybolan ve geç okumalar, dönüş süresi.
 
+**Etkileşimsiz downgrade deneyi.** Aynı bileşenler ekransız ve seed'li olarak koşar. Matris
+`configs/downgrade_experiment.yaml` dosyasında: saldırı {sürekli, darbeli, hedefli} × taban {1, 2} ×
+sınır {yok, 5×} × histerezis {kapalı, açık}. Buna dört protokol saldırısı koşusu eklenir. Toplam 28 koşu
+var, her biri yaklaşık 305 s sürer. Dört paralel işçiyle toplam süre yaklaşık 36 dakika. Biten koşular
+atlanır, böylece yarıda kalan deney kaldığı yerden sürer. Her koşulun sonucu, aynı ayarlarla yapılan ağsız
+ön benzetimle (20 seed) karşılaştırılır.
+
+```bash
+.venv/bin/python scripts/downgrade_experiment.py --dry-run     # koşul listesi ve süre tahmini
+.venv/bin/python scripts/downgrade_experiment.py               # loopback modu
+# netns modu: işçi başına bir namespace çifti
+for w in 0 1 2 3; do sudo NET_SUFFIX=-w$w scripts/net_up.sh; done
+sudo .venv/bin/python scripts/downgrade_experiment.py --mode netns --net-suffixes=-w0,-w1,-w2,-w3
+for w in 0 1 2 3; do sudo NET_SUFFIX=-w$w scripts/net_down.sh; done
+```
+
+Çıktılar:
+- `results/downgrade_experiment_<mod>.csv`: koşu başına özet.
+- `results/downgrade_vs_simulation_<mod>.csv`: ölçüm ile benzetim yan yana. Ölçüm, benzetim
+  ortalamasından 2 standart sapmadan fazla saparsa `fark` sütununda işaretlenir.
+
 ## Testler (sudo gerekmez)
 
 ```bash

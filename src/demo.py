@@ -215,5 +215,6 @@ def summarize(run_dir: Path, tl: Timeline, floor: int) -> dict:
         "forged_acks_rejected": messages[-1]["forged_acks"] if messages else 0,
         **{f"gateway_{k}": v for k, v in sorted(rejected.items())},
         **{f"attacker_{k}": v for k, v in sorted(injected.items())},
+        "relay_lag_max_ms": relay[-1].get("lag_max_ms") if relay else None,
         "retries_per_message_attack": round(sum(m["attempts"] - 1 for m in attack) / max(1, len(attack)), 3),
     }

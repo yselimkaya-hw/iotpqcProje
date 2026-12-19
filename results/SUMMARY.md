@@ -539,3 +539,72 @@ Okuma başına enerji artışı, `selection.csv`'deki 747 enerji seçimi üzerin
 - Sensörde ipad/opad durumları önceden hesaplanırsa blok sayısı 4'ten 2'ye iner.
 
 Dayanak: `results/hmac_ack_cost.csv`, `configs/demo.yaml` (`security`), `scripts/hmac_ack_cost.py`.
+
+## 11. Downgrade deneyi, gerçek ağ (loopback modu, araştırma sorusu 5)
+
+Demo bileşenleri (sensör, saldırgan aktarıcı, ağ geçidi) gerçek UDP soketleriyle, ekransız ve seed'li çalıştı.
+Senaryo stres senaryosu: T_s = 0,1 s, deadline 2 s, D = 50 ms, temel kayıp %0,5, saldırıda %3. Her koşu 300 s:
+60 s saldırısız, 120 s saldırı, 120 s dönüş. Toplam 28 koşu, 4 paralel işçiyle 36 dakika sürdü. Koşu başına
+seed 7001 + sıra.
+
+Paralel koşu zamanlamayı bozmadı: aktarıcının gönderim gecikmesi en çok 3,5 ms (bağlantı gecikmesi 50 ms).
+
+Her koşul **tek koşu** olarak ölçüldü; benzetim değeri 20 seed ortalamasıdır. Aşağıdaki tablo, histerezis
+ve sınırın dört bileşimi üzerinden ortalamadır.
+
+| Saldırı | Taban | Tabanın altında (ölçüm / benzetim) | Enerji, saldırısız = 1 | Kaybolan % | Yalnızca geç % |
+|---|---|---|---|---|---|
+| sürekli | 1 | %89,6 / %89,1 | 1,94 / 1,96 | 0,2 / 0,1 | 2,2 / 2,3 |
+| sürekli | 2 | – | 1,75 / 1,87 | 0,8 / 0,5 | 16,9 / 23,6 |
+| darbeli | 1 | %84,6 / %80,8 | 1,79 / 1,82 | 0,2 / 0,1 | 1,6 / 2,0 |
+| darbeli | 2 | – | 1,80 / 1,96 | 0,3 / 0,2 | 14,6 / 17,0 |
+| hedefli | 1 | %90,0 / %89,0 | 2,91 / 2,91 | 0,2 / 0,4 | 6,7 / 10,8 |
+| hedefli | 2 | – | 1,86 / 1,79 | 1,0 / 0,6 | 19,3 / 17,3 |
+
+**Ağsız benzetim gerçek ağı iyi açıklıyor.** 24 koşulda ölçümün benzetimden ortalama mutlak farkı:
+- tabanın altında geçen süre: 2,4 puan;
+- enerji oranı: 0,09 kat;
+- kaybolan okuma: 0,4 puan;
+- geç okuma: 3,3 puan;
+- dönüş süresi: 7,1 s.
+
+Ölçüm 120 karşılaştırmanın 7'sinde benzetim ortalamasından 2σ'dan fazla ayrıldı. Bunların 5'i dönüş
+süresinde. Dönüş süresi tek koşuda en oynak ölçüdür, ayrıca iki tarafta tanımı biraz farklı:
+- ölçümde: saldırısız optimuma kalıcı dönüş;
+- benzetimde: son farklı seçimin zamanı.
+
+Diğer iki fark:
+- sürekli saldırı, taban 2, 5× sınır, histerezis kapalı: enerji 1,61× (benzetim 1,87 ± 0,10);
+- hedefli saldırı, taban 2, 5× sınır, histerezis kapalı: kayıp %2,5 (benzetim %0,56).
+
+**Bulgular**
+- Taban 1'de saldırgan, saldırı süresinin %85-90'ında sensörü kategori 1'e (Falcon) indiriyor. Bu, ağsız
+  benzetimdeki sonuçla aynı. Taban 2 inişi engelliyor. Bedeli, enerjinin 1,6-1,9 katına çıkması ve
+  okumaların %10-24'ünün geç kalması.
+- Stres senaryosunda 5× enerji sınırı hiç devreye girmedi: enerji artışı en çok 3,05×. Sınırın
+  etkisini endüstriyel senaryo gösteriyor (bölüm 9).
+- Histerezis tabanın altında geçen süreyi azaltmıyor (fark birkaç puan, iki yönde de). Saldırgan kaybı
+  saldırı boyunca sürdürdüğü için histerezisin onay ve bekleme süresi saldırıyı yalnızca biraz geciktiriyor.
+- Taban 2'de, sürekli ve darbeli saldırıda, histerezis kapalıyken geç okuma oranı dört ölçümün dördünde
+  benzetimden düşük çıktı (%10-11; benzetim %17-24). Benzetimin standart sapması 7-8 puan. Her koşul tek
+  koşuyla ölçüldüğü için bu fark anlamlı sayılmıyor.
+
+**Protokol saldırıları** (taban 1, 5× sınır, histerezis açık):
+
+| Saldırı | Saldırganın yaptığı | Sonuç |
+|---|---|---|
+| sahte ACK (ve parçaların yarısını düşürme) | 376 sahte ACK | 376'sı reddedildi. v1'de 86 mesaj sessizce kaybolurdu. Kayıp etkisi hedefli saldırıyla aynı (%90,7 taban altı, 2,64×). |
+| eski mesaj tekrarı | 60 tekrar | 60'ı "eski" olarak reddedildi; seçim değişmedi (enerji 0,98×). |
+| sahte parça, 2 tampon (v2) | 134 sahte parça | Etkisiz (kayıp %0, enerji 0,95×). |
+| sahte parça, 1 tampon (v1 birleştiricisi) | 117 sahte parça | Saldırı boyunca okumaların **%100'ü kayboldu**. |
+
+Sahte parça saldırısında 1 tamponlu birleştiricide imza doğrulaması kurtarıcı olmuyor. Sahte parça, gerçek
+mesajın birleştirilmesini bozuyor; imza ancak bundan sonra kontrol ediliyor. İkinci tampon bunu engelliyor.
+
+Dayanak:
+- `results/downgrade_experiment_loopback.csv`
+- `results/downgrade_vs_simulation_loopback.csv`
+- `configs/downgrade_experiment.yaml`
+- `scripts/downgrade_experiment.py`
+
+netns modu henüz koşulmadı (sudo gerekir; komutlar README bölüm 9'da).
